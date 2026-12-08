@@ -1,0 +1,93 @@
+# test-037 — Tipo de gasto `trabajo`
+
+## Datos de prueba
+> Recursos creados vía API para ejecutar estos casos. Todas las descripciones
+> llevan el prefijo `[TEST-037]` para ubicarlas y detectar restos al limpiar.
+> Deben eliminarse al cerrar la ronda (orden inverso a la creación: gastos
+> antes que presupuestos). Los identificadores se completan al montar los datos.
+
+| Recurso | Endpoint de creación | Identificador | Eliminado |
+|---------|----------------------|---------------|-----------|
+| Presupuesto `[TEST-037] Presupuesto` del mes en curso (solo si el mes no tiene uno; si ya existe, se reutiliza y **no** se borra) | `POST /finances/budgets` | `{{id}}` | ⬜ |
+| Gasto `[TEST-037] Mercado` (`type: basico`, `amount` + `date` de hoy) para TC-037-003 | `POST /finances/expenses` | `{{id}}` | ⬜ |
+| Gastos creados desde la UI durante la ronda (TC-037-001, 002) y vía MCP (TC-MCP-037-001) | UI / MCP | `{{ids}}` | ⬜ |
+
+**Entorno de pruebas:** desarrollo — frontend `http://localhost:5173`, backend `http://localhost:3003/api/v1`
+**Fecha de la ronda:** {{fecha}}
+
+## Casos de prueba
+
+### TC-037-001 — Registrar un gasto de trabajo desde el formulario
+**Precondición:** migración de spec-037 aplicada.
+**Datos de prueba usados:** ninguno previo.
+**Pasos:**
+1. Ir a `/finances/expenses` y abrir el formulario de nuevo gasto.
+2. Abrir el selector de tipo y verificar que aparecen "Básico", "Lujo", "Ahorro", "Pago de deuda" y "Trabajo".
+3. Registrar `[TEST-037] Suscripción Claude`, tipo "Trabajo", con monto y fecha de hoy.
+4. Guardar.
+**Resultado esperado:** el gasto aparece en la lista del mes con el chip "Trabajo" en amarillo (D1), legible en modo claro y oscuro. `GET /finances/expenses/:id` devuelve `type: "trabajo"`.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-037-002 — Planear un gasto de trabajo en el presupuesto
+**Precondición:** presupuesto del mes en curso existente.
+**Datos de prueba usados:** presupuesto `{{id}}`.
+**Pasos:**
+1. Ir al detalle del presupuesto del mes en curso.
+2. Agregar un gasto planeado `[TEST-037] Vercel`, tipo "Trabajo", monto planeado 80.000.
+3. Guardar.
+**Resultado esperado:** el gasto aparece en la lista del presupuesto con el chip "Trabajo". La tabla de desglose por tipo muestra una fila "Trabajo" con planeado ≥ 80.000 (incluye el de TC-037-001 en ejecutado si cae en el mismo presupuesto) y sus porcentajes sobre ingresos.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-037-003 — Cambiar el tipo con la edición inline
+**Precondición:** gasto `[TEST-037] Mercado` (`basico`).
+**Datos de prueba usados:** `{{id}}`.
+**Pasos:**
+1. En `/finances/expenses`, entrar en edición inline del gasto `[TEST-037] Mercado`.
+2. Verificar que el selector de tipo ofrece "Trabajo".
+3. Cambiar a "Trabajo" y guardar.
+4. Repetir desde el detalle del presupuesto (edición inline de la fila), volviéndolo a "Básico".
+**Resultado esperado:** el chip cambia a "Trabajo" y luego de vuelta a "Básico"; el desglose por tipo del presupuesto se actualiza en cada cambio sin recargar la página.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-037-004 — Los totales del mes incluyen los gastos de trabajo
+**Precondición:** TC-037-001 y 002 ejecutados.
+**Datos de prueba usados:** gastos de la ronda.
+**Pasos:**
+1. Anotar en el detalle del presupuesto el total planeado y el total ejecutado.
+2. Comparar con la suma de las filas del desglose por tipo.
+**Resultado esperado:** la suma de las filas (incluida "Trabajo") coincide con los totales: los gastos de trabajo cuentan como cualquier otro.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-037-005 — Los gastos existentes no cambiaron de tipo
+**Precondición:** migración aplicada sobre una base con datos previos.
+**Datos de prueba usados:** datos reales del entorno (solo lectura).
+**Pasos:**
+1. Revisar las listas de gastos y presupuestos de meses anteriores.
+**Resultado esperado:** ningún gasto previo aparece como "Trabajo"; los tipos se conservan. (Claude puede apoyar con el conteo por tipo vía API antes y después.)
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-MCP-037-001 — Crear y reclasificar gastos de trabajo vía MCP
+**Herramienta probada:** `create_expense` y `update_expense` en `todo-api`
+**Precondición:** MCP apuntando al backend de desarrollo.
+**Input de prueba:** `create_expense({ description: "[TEST-037] Tiquete viaje trabajo", type: "trabajo", amount: 450000, date: <hoy> })`; luego `update_expense({ id, type: "lujo" })` y de vuelta a `"trabajo"`; finalmente `create_expense` con `type: "trabajos"`.
+**Output esperado:** las dos primeras llamadas devuelven el gasto con el `type` enviado; la última se rechaza por validación (-32602 o `isError`).
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-MCP-037-002 — El asistente de finanzas clasifica como trabajo
+**Herramienta probada:** `create_expense` vía el asistente con `finanzas-personales.system-prompt.md`
+**Precondición:** system prompt actualizado cargado en el asistente.
+**Input de prueba:** pedirle "Registra el pago de Vercel de este mes, 80.000" y luego "Registra el almuerzo de hoy, 30.000".
+**Output esperado:** el primero se registra como `trabajo` sin preguntar; el segundo no se registra como `trabajo` (o el asistente pregunta si es de trabajo).
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+## Resumen de la ronda
+- Aprobados: 0 — Fallidos: 0 — Pendientes: 7
+- Hallazgos escalados a `spec/backlog.md`: {{lista o "ninguno"}}
+- Limpieza de datos de prueba: ⬜ Pendiente
