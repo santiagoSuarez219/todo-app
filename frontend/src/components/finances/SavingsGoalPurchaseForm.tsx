@@ -92,7 +92,7 @@ export function SavingsGoalPurchaseForm({ goal, onSubmit, onCancel, loading }: P
           id="purchase-description"
           {...register('description')}
           className={inputCls}
-          placeholder={`Compra — ${goal.name}`}
+          placeholder={`Compra: ${goal.name}`}
         />
       </div>
 

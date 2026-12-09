@@ -120,10 +120,15 @@ export default function PurchaseCard({ purchase, onEdit, onDelete, goal, onCreat
             {goal && (
               <Link
                 to={`/finances/savings/goals/${goal.id}`}
-                className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 hover:underline"
+                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full hover:underline ${
+                  goal.status === 'activa'
+                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
                 title={`Ver la meta de ahorro (${goal.status})`}
               >
                 Meta: {goal.name}
+                {goal.status !== 'activa' && ` (${goal.status})`}
               </Link>
             )}
           </div>

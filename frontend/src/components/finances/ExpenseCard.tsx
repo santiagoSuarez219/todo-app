@@ -262,8 +262,8 @@ export default function ExpenseCard({
   const formattedDate = fmt(expense.date);
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between gap-4 hover:shadow-md transition-shadow">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 hover:shadow-md transition-shadow">
+      <div className="flex items-center gap-3 flex-1 min-w-48">
         <div className="min-w-0">
           <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{expense.description}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -272,7 +272,7 @@ export default function ExpenseCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${TYPE_COLORS[expense.type]}`}>
           {TYPE_LABELS[expense.type]}
         </span>

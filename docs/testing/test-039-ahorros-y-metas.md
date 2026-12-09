@@ -228,8 +228,8 @@
 **Pasos:**
 1. Revisar la lista de gastos y el presupuesto.
 **Resultado esperado:** El aporte usa el chip verde de `ahorro` con ↑, el retiro un chip neutro con borde y ↓, y los vinculados muestran el nombre de la meta. Contraste legible.
-**Estado:** ❌ Fallido
-**Hallazgos:** Ejecutado por Claude en el navegador (2026-12-09, ventana de 1048 px, tema oscuro) a petición del usuario. Los chips y colores son correctos, pero en la lista de gastos a 1048 px la descripción queda con ancho 0 en las tarjetas con meta, la fecha se parte en cinco líneas y los botones se salen de la tarjeta (ExpenseCard.tsx: el bloque de chips no se encoge).
+**Estado:** ✅ Aprobado
+**Hallazgos:** Ejecutado por Claude en el navegador (2026-12-09, ventana de 1048 px, tema oscuro) a petición del usuario. Los chips y colores son correctos, pero en la lista de gastos a 1048 px la descripción queda con ancho 0 en las tarjetas con meta, la fecha se parte en cinco líneas y los botones se salen de la tarjeta (ExpenseCard.tsx: el bloque de chips no se encoge). Corregido y reverificado el mismo día (ancho del contenido limitado a 750 px): descripción visible, chips y botones saltan de línea sin salirse.
 
 ### TC-039-018 — Modo oscuro en Ahorros, detalle de meta y formularios
 **Precondición:** Tema oscuro activado.
@@ -455,7 +455,8 @@
 **Hallazgos:** Cubierto por el caso del mismo nombre en el e2e de la 039 (suite 94/94 contra una rama de Neon, 2026-12-09); no se ejecutó a mano.
 
 ## Resumen de la ronda
-- UI: 17 aprobados, 1 fallido (TC-039-017), 0 pendientes. MCP: 26 aprobados vía e2e.
+- UI: 18 aprobados (TC-039-017 falló y se corrigió en la ronda), 0 fallidos, 0 pendientes. MCP: 26 aprobados vía e2e.
+- Observaciones de TC-005/010/011/013/016 corregidas tras la ronda (Guardar fijo a la derecha, texto de aporte aproximado solo al crear, "Compra: …", chip de meta no activa en gris, conteo de aportes al borrar presupuesto); de ellas solo TC-005 se reverificó en pantalla.
 - Hallazgos escalados a `spec/backlog.md`: ninguno todavía (pendiente de decidir si se corrigen en este spec).
 - Datos creados durante la ronda (gastos de TC-003/004, metas de TC-007/008, retiros de compra) viven solo en la rama de Neon.
 - Limpieza de datos de prueba: ⬜ Pendiente (se hace borrando la rama de Neon).

@@ -511,7 +511,8 @@ function BudgetDetailContent() {
                             disabled={isSaving}
                           />
                         </td>
-                        <td className="px-4 py-2">
+                        {/* Fija a la derecha: Guardar queda visible aunque la tabla tenga scroll. */}
+                        <td className="px-4 py-2 sticky right-0 bg-blue-50 dark:bg-gray-800">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => saveEditing(expense)}

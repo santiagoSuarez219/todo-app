@@ -191,7 +191,7 @@ export function SavingsGoalForm(props: Props) {
         </div>
       </div>
 
-      {perMonth != null && (
+      {!initial && perMonth != null && (
         <p className="text-xs text-gray-500 dark:text-gray-400">
           Aporte aproximado: <span className="font-medium text-gray-700 dark:text-gray-300">{formatMoney(Math.round(perMonth * 100) / 100)}</span> por mes.
         </p>

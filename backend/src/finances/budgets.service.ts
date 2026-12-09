@@ -128,6 +128,9 @@ export class BudgetsService {
       .createQueryBuilder('budget')
       .leftJoinAndSelect('budget.expenses', 'expenses')
       .leftJoinAndSelect('expenses.debt', 'expensesDebt')
+      // spec-039: la UI cuenta los aportes de meta al advertir el borrado.
+      .leftJoin('expenses.savingsGoal', 'expensesGoal')
+      .addSelect(['expensesGoal.id', 'expensesGoal.name'])
       .orderBy('budget.year', 'DESC')
       .addOrderBy('budget.month', 'DESC')
       .skip((page - 1) * limit)
