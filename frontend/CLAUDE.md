@@ -233,7 +233,7 @@ Priority:             'high' | 'medium' | 'low'
 Energy:               'high' | 'medium' | 'low'
 ActivityMode:         'autonomous' | 'cowork_async' | 'cowork'   (spec-036; Activity.mode puede ser null = sin Claude)
 RecurrenceFrequency:  'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly'
-ExpenseType:          'basico' | 'lujo' | 'ahorro' | 'pago_deuda'
+ExpenseType:          'basico' | 'lujo' | 'ahorro' | 'pago_deuda' | 'trabajo'
 IncomeType:           'sueldo' | 'freelance' | 'intereses' | 'dividendos' | 'otro'
 AccountType:          'corriente' | 'ahorros' | 'digital'
 PurchasePriority:     'alta' | 'media' | 'baja'

@@ -12,12 +12,13 @@ const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
   lujo: 'Lujo',
   ahorro: 'Ahorro',
   pago_deuda: 'Pago deuda',
+  trabajo: 'Trabajo',
 };
 
 const schema = z.object({
   description: z.string().min(1, 'La descripción es requerida').max(255),
   plannedAmount: z.coerce.number().positive('Debe ser mayor a 0'),
-  type: z.enum(['basico', 'lujo', 'ahorro', 'pago_deuda'] as const),
+  type: z.enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'] as const),
 });
 
 type FormValues = z.output<typeof schema>;
