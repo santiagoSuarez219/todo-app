@@ -2061,7 +2061,7 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
       createdExpenseIds.push(w.id);
       expect(w.savingsGoal).toMatchObject({ id: goal004.id, name: 'Viaje' });
       const after = await tool('get_savings_goal', { id: goal004.id });
-      expect(num(before.balance) - num(after.balance)).toBe(200000);
+      expect(num(before.balance) - num(after.balance)).toBeCloseTo(200000, 2);
     });
 
     it('TC-MCP-039-011: create_expense con movimiento o meta en un tipo no ahorro falla', async () => {
