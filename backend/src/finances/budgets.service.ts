@@ -13,6 +13,7 @@ import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { DuplicateBudgetDto } from './dto/duplicate-budget.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { ExpenseType } from '../common/enums/expense-type.enum';
+import { SavingsMovement } from '../common/enums/savings-movement.enum';
 import { ExpensesService } from './expenses.service';
 import { withExecutionStatus } from './expense-execution-status.util';
 import { sortBudgetExpenses } from './budget-expense-order.util';
@@ -27,6 +28,15 @@ export interface TypeBreakdown {
   variance: number;
   plannedPct: number;
   executedPct: number;
+}
+
+// spec-039: retiros de ahorros del mes. Quedan fuera de los totales y de
+// `byType` (esa plata ya se contó al aportar) y se reportan aparte.
+export interface SavingsWithdrawals {
+  planned: number;
+  executed: number;
+  pending: number;
+  count: number;
 }
 
 // spec-038: presupuesto vecino (anterior/siguiente en orden cronológico).
@@ -45,6 +55,7 @@ export interface BudgetDetail extends Budget {
   executedTotal: number;
   variance: number;
   byType: TypeBreakdown[];
+  savingsWithdrawals: SavingsWithdrawals;
 }
 
 export interface BudgetListItem extends Budget {
@@ -70,6 +81,7 @@ export interface MonthlySummary {
   unplannedTotal: number;
   byType: TypeBreakdown[];
   cardTotals: CardTotal[];
+  savingsWithdrawals: SavingsWithdrawals;
 }
 
 export interface DuplicateBudgetResult {
@@ -128,11 +140,7 @@ export class BudgetsService {
     return budgets.map((budget) => ({
       ...budget,
       expenses: (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
-      plannedTotal: (budget.expenses ?? []).reduce(
-        (sum, e) =>
-          sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
-        0,
-      ),
+      plannedTotal: this.sumPlanned(budget.expenses ?? []),
     }));
   }
 
@@ -142,6 +150,8 @@ export class BudgetsService {
       .leftJoinAndSelect('budget.expenses', 'expenses')
       .leftJoinAndSelect('expenses.debt', 'expensesDebt')
       .leftJoinAndSelect('expenses.creditCard', 'expensesCreditCard')
+      .leftJoin('expenses.savingsGoal', 'expensesGoal')
+      .addSelect(['expensesGoal.id', 'expensesGoal.name'])
       .where('budget.id = :id', { id })
       .getOne();
 
@@ -178,6 +188,7 @@ export class BudgetsService {
       executedTotal,
       variance: plannedTotal - executedTotal,
       byType,
+      savingsWithdrawals: this.computeSavingsWithdrawals(expenses),
     };
   }
 
@@ -218,14 +229,40 @@ export class BudgetsService {
     return { previousBudget: pick(previous), nextBudget: pick(next) };
   }
 
-  private sumPlanned(expenses: Expense[]): number {
+  // spec-039, D3: un retiro de ahorros no es gasto del mes.
+  private isWithdrawal(expense: Expense): boolean {
+    return expense.savingsMovement === SavingsMovement.RETIRO;
+  }
+
+  private computeSavingsWithdrawals(expenses: Expense[]): SavingsWithdrawals {
+    const withdrawals = expenses.filter((e) => this.isWithdrawal(e));
+    return {
+      planned: withdrawals.reduce(
+        (sum, e) =>
+          sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
+        0,
+      ),
+      executed: withdrawals.reduce(
+        (sum, e) => sum + (e.amount != null ? Number(e.amount) : 0),
+        0,
+      ),
+      pending: withdrawals
+        .filter((e) => e.plannedAmount != null && e.amount == null)
+        .reduce((sum, e) => sum + Number(e.plannedAmount), 0),
+      count: withdrawals.length,
+    };
+  }
+
+  private sumPlanned(allExpenses: Expense[]): number {
+    const expenses = allExpenses.filter((e) => !this.isWithdrawal(e));
     return expenses.reduce(
       (sum, e) => sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
       0,
     );
   }
 
-  private sumExecuted(expenses: Expense[]): number {
+  private sumExecuted(allExpenses: Expense[]): number {
+    const expenses = allExpenses.filter((e) => !this.isWithdrawal(e));
     return expenses.reduce(
       (sum, e) => sum + (e.amount != null ? Number(e.amount) : 0),
       0,
@@ -242,6 +279,7 @@ export class BudgetsService {
     >();
 
     for (const expense of expenses) {
+      if (this.isWithdrawal(expense)) continue;
       const current = totals.get(expense.type) ?? { planned: 0, executed: 0 };
       if (expense.plannedAmount != null)
         current.planned += Number(expense.plannedAmount);
@@ -355,10 +393,11 @@ export class BudgetsService {
 
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
-    const pendingPlannedTotal = expenses
+    const countable = expenses.filter((e) => !this.isWithdrawal(e));
+    const pendingPlannedTotal = countable
       .filter((e) => e.plannedAmount != null && e.amount == null)
       .reduce((sum, e) => sum + Number(e.plannedAmount), 0);
-    const unplannedTotal = expenses
+    const unplannedTotal = countable
       .filter((e) => e.plannedAmount == null && e.amount != null)
       .reduce((sum, e) => sum + Number(e.amount), 0);
 
@@ -373,7 +412,9 @@ export class BudgetsService {
       pendingPlannedTotal,
       unplannedTotal,
       byType: this.computeTypeBreakdown(expenses, totalIncome),
+      // spec-039, D11: los retiros pagados con tarjeta sí suman por tarjeta.
       cardTotals: this.computeCardTotals(expenses),
+      savingsWithdrawals: this.computeSavingsWithdrawals(expenses),
     };
   }
 
@@ -405,8 +446,12 @@ export class BudgetsService {
     // spec-035, decisión 5: duplicar copia solo el plan. Se excluyen los
     // ítems de cuota de deuda (spec-026, decisión 9): ya están, o estarán,
     // materializados por la propia deuda en el mes destino.
+    // spec-039: tampoco se copian los movimientos de metas de ahorro.
     const plannedExpenses = (sourceBudget.expenses ?? []).filter(
-      (expense) => expense.plannedAmount != null && expense.debt == null,
+      (expense) =>
+        expense.plannedAmount != null &&
+        expense.debt == null &&
+        expense.savingsGoal == null,
     );
 
     return this.dataSource.transaction(async (manager) => {
@@ -433,6 +478,8 @@ export class BudgetsService {
                 )
               : null,
             type: expense.type,
+            // spec-039: obligatorio por CHK_expenses_savings_movement.
+            savingsMovement: expense.savingsMovement,
             creditCard: expense.creditCard
               ? { id: expense.creditCard.id }
               : null,
@@ -490,6 +537,7 @@ export class BudgetsService {
         executedTotal: 0,
         variance: plannedTotal,
         byType,
+        savingsWithdrawals: this.computeSavingsWithdrawals(copiedExpenses),
       };
 
       return {

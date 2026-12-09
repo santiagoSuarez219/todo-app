@@ -8,7 +8,11 @@ import { CreateExpenseDto } from './create-expense.dto';
 // CreateExpenseDto vía PartialType; `budgetId` se omite ahí para poder
 // redeclararlo con un tipo distinto (string | null).
 export class UpdateExpenseDto extends PartialType(
-  OmitType(CreateExpenseDto, ['budgetId', 'paymentDate'] as const),
+  OmitType(CreateExpenseDto, [
+    'budgetId',
+    'paymentDate',
+    'savingsGoalId',
+  ] as const),
 ) {
   @ApiPropertyOptional({
     example: null,
@@ -30,4 +34,15 @@ export class UpdateExpenseDto extends PartialType(
   @IsDateString()
   @IsOptional()
   paymentDate?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description:
+      'Meta de ahorro (spec-039). `null` desvincula el movimiento de su meta.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  @IsOptional()
+  savingsGoalId?: string | null;
 }

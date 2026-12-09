@@ -1,4 +1,4 @@
-# spec-039 — [NOT STARTED] Ahorros: fondo general, aportes/retiros y metas de compra
+# spec-039 — [IN PROGRESS] Ahorros: fondo general, aportes/retiros y metas de compra
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
 
@@ -279,23 +279,23 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 - [x] `backend/src/finances/savings-balance.util.spec.ts` (unit, en rojo).
 
 ### Fase 1 — Esquema y migración
-- [ ] Enums `SavingsMovement` y `SavingsGoalStatus`.
-- [ ] Entidades `SavingsGoal` y `SavingsFund`; `Expense` con columna, relación, `@Check` e `@Index`.
-- [ ] Migración `1787100000004-AddSavingsAndGoals.ts` (pasos 1–6) y verificación en seco con `migration:generate` (nombres de enums e índices).
-- [ ] Registro de las entidades en `finances.module.ts`.
+- [x] Enums `SavingsMovement` y `SavingsGoalStatus`.
+- [x] Entidades `SavingsGoal` y `SavingsFund`; `Expense` con columna, relación, `@Check` e `@Index`.
+- [x] Migración `1787100000004-AddSavingsAndGoals.ts` (pasos 1–6). ⚠️ Pendiente: verificación en seco con `migration:generate` y ejecución local — no hay Postgres local disponible (Docker no instalado).
+- [x] Registro de las entidades en `finances.module.ts`.
 
 ### Fase 2 — Gastos: movimiento, vínculo y filtros
-- [ ] DTOs `create-expense`, `update-expense` y `expenses-query`.
-- [ ] `ExpensesService`: `resolveSavingsFields()`, join, filtros y `duplicate()`.
+- [x] DTOs `create-expense`, `update-expense` y `expenses-query`.
+- [x] `ExpensesService`: `resolveSavingsFields()`, join, filtros y `duplicate()`.
 
 ### Fase 3 — Metas y fondo
-- [ ] `budget-calendar.util.ts` (T4) sin romper `debts.service.spec.ts`.
-- [ ] `savings-balance.util.ts` (pone en verde el unit test).
-- [ ] DTOs de metas y fondo; `SavingsGoalsService` (`findAll`, `findOne`, `create`, `update`, `remove`, `purchase` y `cancel`, todos transaccionales); `SavingsService` (`getSummary` con una consulta agregada, `updateFund`).
-- [ ] Controladores con Swagger y `ParseUUIDPipe`.
+- [x] `budget-calendar.util.ts` (T4) sin romper `debts.service.spec.ts`.
+- [x] `savings-balance.util.ts` (pone en verde el unit test).
+- [x] DTOs de metas y fondo; `SavingsGoalsService` (`findAll`, `findOne`, `create`, `update`, `remove`, `purchase` y `cancel`, todos transaccionales); `SavingsService` (`getSummary` con una consulta agregada, `updateFund`).
+- [x] Controladores con Swagger y `ParseUUIDPipe`.
 
 ### Fase 4 — Presupuestos
-- [ ] `BudgetsService`: retiros fuera de los totales y de `byType`, `savingsWithdrawals`, `cardTotals` con retiros, `findAll`, `findOne` con join, `duplicate()` (exclusión + copia de `savingsMovement`).
+- [x] `BudgetsService`: retiros fuera de los totales y de `byType`, `savingsWithdrawals`, `cardTotals` con retiros, `findAll`, `findOne` con join, `duplicate()` (exclusión + copia de `savingsMovement`).
 
 ### Fase 5 — Frontend
 - [ ] Leer `frontend/DESIGN.md` y las skills `frontend-design`, `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `composition-patterns` y `accessibility`.
@@ -364,5 +364,5 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 
 ## Aprobación de implementación
 > Claude no escribe código de implementación hasta que esta sección esté marcada.
-- [ ] Paquete (spec + pruebas) aprobado por el usuario
-- **Fecha de aprobación:** —
+- [x] Paquete (spec + pruebas) aprobado por el usuario ("Implementa el spec", sesión 2026-12-09)
+- **Fecha de aprobación:** 2026-12-09
