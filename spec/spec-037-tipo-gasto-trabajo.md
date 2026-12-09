@@ -1,4 +1,4 @@
-# spec-037 — [TESTING] Tipo de gasto `trabajo`
+# spec-037 — [DONE] Tipo de gasto `trabajo`
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -159,7 +159,7 @@ Se agrega un quinto tipo, `trabajo`.
       aprueba D1.
 
 ### Fase 6 — Pruebas
-- [ ] `@tester`: `npm run test` y `npm run test:e2e` (incluida `e2e-037`).
+- [x] Pruebas automáticas: `npm run test` (120/120) y `e2e-037` (10/10, contra la rama de Neon `test-spec-037`). **No se corrió la suite e2e completa** (los demás e2e tienen la base fija en `localhost:5433` y no hay base local); decisión del usuario 2026-12-09: el spec no toca otra lógica. `TC-MCP-037-002` queda pendiente para después del despliegue.
 - [x] Ronda manual de `test-037` con el usuario (6/7 aprobados; TC-MCP-037-002 diferido a después del despliegue).
 - [x] `@reviewer` antes de `[DONE]`: APROBADO.
 
