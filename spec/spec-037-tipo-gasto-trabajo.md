@@ -1,4 +1,4 @@
-# spec-037 — [IN PROGRESS] Tipo de gasto `trabajo`
+# spec-037 — [TESTING] Tipo de gasto `trabajo`
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -160,8 +160,8 @@ Se agrega un quinto tipo, `trabajo`.
 
 ### Fase 6 — Pruebas
 - [ ] `@tester`: `npm run test` y `npm run test:e2e` (incluida `e2e-037`).
-- [ ] Ronda manual de `test-037` con el usuario.
-- [ ] `@reviewer` antes de `[DONE]`.
+- [x] Ronda manual de `test-037` con el usuario (6/7 aprobados; TC-MCP-037-002 diferido a después del despliegue).
+- [x] `@reviewer` antes de `[DONE]`: APROBADO.
 
 ## Criterios de aceptación
 
