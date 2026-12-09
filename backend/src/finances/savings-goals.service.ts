@@ -222,7 +222,10 @@ export class SavingsGoalsService {
     const touchesCalendar = CALENDAR_FIELDS.some((k) => dto[k] !== undefined);
 
     await this.dataSource.transaction(async (manager) => {
-      const goal = await manager.findOneBy(SavingsGoal, { id });
+      const goal = await manager.findOne(SavingsGoal, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!goal) throw new NotFoundException(`SavingsGoal ${id} not found`);
       if (touchesCalendar && goal.status !== SavingsGoalStatus.ACTIVE) {
         throw new BadRequestException(
@@ -233,6 +236,9 @@ export class SavingsGoalsService {
       const previousName = goal.name;
       const previousTotal = goal.totalMonths;
       for (const [key, value] of Object.entries(dto)) {
+        if (value === null && key !== 'notes') {
+          throw new BadRequestException(`${key} no puede ser null`);
+        }
         if (value !== undefined)
           (goal as unknown as Record<string, unknown>)[key] = value;
       }
@@ -268,11 +274,14 @@ export class SavingsGoalsService {
     goal: SavingsGoal,
   ): Promise<void> {
     const contributions = await this.findContributions(manager, goal.id);
-    const kept = contributions.filter(
-      (c) => !isFutureMonth(c.budget!.year, c.budget!.month),
+    // Un aporte futuro ya ejecutado (pagado por adelantado) es plata real:
+    // se conserva y cuenta como comprometido; solo se recrean los demás.
+    const removable = contributions.filter(
+      (c) => isFutureMonth(c.budget!.year, c.budget!.month) && c.amount == null,
     );
-    const removable = contributions.filter((c) =>
-      isFutureMonth(c.budget!.year, c.budget!.month),
+    const kept = contributions.filter((c) => !removable.includes(c));
+    const keptMonths = new Set(
+      kept.map((c) => monthIndex(c.budget!.year, c.budget!.month)),
     );
 
     const committed = kept.reduce(
@@ -284,7 +293,11 @@ export class SavingsGoalsService {
       goal.totalMonths,
       goal.startMonth,
       goal.startYear,
-    ).filter((entry) => isFutureMonth(entry.year, entry.month));
+    ).filter(
+      (entry) =>
+        isFutureMonth(entry.year, entry.month) &&
+        !keptMonths.has(monthIndex(entry.year, entry.month)),
+    );
 
     const amounts = redistributeFutureContributions(
       Number(goal.targetAmount),
@@ -322,7 +335,10 @@ export class SavingsGoalsService {
    */
   async remove(id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const goal = await manager.findOneBy(SavingsGoal, { id });
+      const goal = await manager.findOne(SavingsGoal, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!goal) throw new NotFoundException(`SavingsGoal ${id} not found`);
 
       const movements = await manager
@@ -335,7 +351,8 @@ export class SavingsGoalsService {
         (m) =>
           m.installmentNumber != null &&
           m.amount == null &&
-          isFutureMonth(m.budget!.year, m.budget!.month),
+          m.budget != null &&
+          isFutureMonth(m.budget.year, m.budget.month),
       );
       const toDetach = movements.filter((m) => !toRemove.includes(m));
 
@@ -410,9 +427,11 @@ export class SavingsGoalsService {
       await manager.save(goal);
 
       if (goal.purchaseId) {
-        await manager.update(Purchase, goal.purchaseId, {
-          status: PurchaseStatus.COMPRADO,
-        });
+        await manager.update(
+          Purchase,
+          { id: goal.purchaseId, status: PurchaseStatus.PENDIENTE },
+          { status: PurchaseStatus.COMPRADO },
+        );
       }
 
       return {

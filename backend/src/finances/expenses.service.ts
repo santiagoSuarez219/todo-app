@@ -321,10 +321,12 @@ export class ExpensesService {
         (dto.savingsMovement !== undefined &&
           dto.savingsMovement !== expense.savingsMovement) ||
         (dto.savingsGoalId !== undefined &&
-          dto.savingsGoalId !== currentGoalId);
+          dto.savingsGoalId !== currentGoalId) ||
+        (dto.budgetId !== undefined &&
+          dto.budgetId !== (expense.budget?.id ?? null));
       if (blocked) {
         throw new BadRequestException(
-          'Un aporte de meta no puede cambiar de tipo, de movimiento ni de meta.',
+          'Un aporte de meta no puede cambiar de tipo, de movimiento, de meta ni de presupuesto.',
         );
       }
     }
