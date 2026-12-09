@@ -348,3 +348,8 @@
   Solo se gestiona desde el detalle del presupuesto y el MCP. Como
   `ExpenseForm` no envía el campo, un PATCH desde allí no la borra. Posible
   mejora: exponerla en la vista de gastos.
+- **La edición inline de `BudgetDetailView` no puede borrar `plannedAmount`,
+  `amount` ni `date`** (preexistente a spec-038). En `saveEditing`, vaciar el
+  campo asigna `undefined`, que JSON omite, así que el backend conserva el
+  valor. Solución: enviar `null` explícito (y que el DTO lo admita), como ya
+  se hace con `paymentDate`.

@@ -1106,6 +1106,7 @@ export class McpService {
               .describe('Tarjeta de crédito asociada al gasto.'),
             paymentDate: z
               .string()
+              .date()
               .optional()
               .describe(
                 'Fecha PLANEADA de pago (YYYY-MM-DD), opcional e independiente de `date` (fecha real de ejecución). Sirve para ordenar el plan del presupuesto.',
@@ -1168,6 +1169,7 @@ export class McpService {
             creditCardId: z.string().uuid().optional(),
             paymentDate: z
               .string()
+              .date()
               .nullable()
               .optional()
               .describe(
