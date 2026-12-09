@@ -87,10 +87,10 @@
 **Precondición:** system prompt actualizado cargado en el asistente.
 **Input de prueba:** pedirle "Registra el pago de Vercel de este mes, 80.000" y luego "Registra el almuerzo de hoy, 30.000".
 **Output esperado:** el primero se registra como `trabajo` sin preguntar; el segundo no se registra como `trabajo` (o el asistente pregunta si es de trabajo).
-**Estado:** ⬜ Pendiente (diferido a después del despliegue, por decisión del usuario 2026-12-09)
-**Hallazgos:** No ejecutado: requiere el asistente real con el system prompt actualizado, que solo estará cargado tras el despliegue.
+**Estado:** ✅ Aprobado
+**Hallazgos:** Aprobado por el usuario el 2026-12-09, tras el despliegue de la v2.2.0 con el system prompt actualizado. Sin observaciones adicionales reportadas.
 
 ## Resumen de la ronda
-- Aprobados: 6 — Fallidos: 0 — Pendientes: 1 (TC-MCP-037-002, tras el despliegue)
+- Aprobados: 7 — Fallidos: 0 — Pendientes: 0
 - Hallazgos escalados a `spec/backlog.md`: ninguno
 - Limpieza de datos de prueba: ✅ Completada (4 gastos `[TEST-037]` eliminados por API y verificados con 404; el presupuesto de diciembre preexistente no se tocó)
