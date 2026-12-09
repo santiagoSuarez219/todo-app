@@ -1,4 +1,4 @@
-# spec-039 — [IN PROGRESS] Ahorros: fondo general, aportes/retiros y metas de compra
+# spec-039 — [TESTING] Ahorros: fondo general, aportes/retiros y metas de compra
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
 
