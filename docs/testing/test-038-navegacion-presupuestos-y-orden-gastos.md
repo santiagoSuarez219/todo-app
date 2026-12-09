@@ -125,5 +125,5 @@
 
 ## Resumen de la ronda
 - Aprobados: 8 — Fallidos: 0 — Pendientes: 1 (`TC-MCP-038-002`, requiere al asistente con el system prompt y la fase MCP desplegada)
-- Hallazgos escalados a `spec/backlog.md`: {{lista o "ninguno"}}
-- Limpieza de datos de prueba: ⬜ Pendiente
+- Hallazgos escalados a `spec/backlog.md`: orden de gastos sin fecha al duplicar un presupuesto; fallos de `e2e-035` AC-9 con datos reales. Modo claro no verificado (omitido por decisión del usuario).
+- Limpieza de datos de prueba: ✅ Completada (la rama de Neon `test-manual-spec-038` se eliminó junto con todos los datos)

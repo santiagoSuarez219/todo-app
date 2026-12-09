@@ -353,3 +353,20 @@
   campo asigna `undefined`, que JSON omite, así que el backend conserva el
   valor. Solución: enviar `null` explícito (y que el DTO lo admita), como ya
   se hace con `paymentDate`.
+- **Orden de gastos al duplicar un presupuesto.** Las copias comparten
+  `createdAt` (`now()` de la transacción) y `sortBudgetExpenses()` desempata por
+  `id`, así que los gastos sin fecha de pago no conservan el orden relativo del
+  origen (visto en test-038, TC-038-007). Mejora: escalonar `createdAt` o
+  preservar el orden al copiar.
+- **El botón de navegación deshabilitado se ve muy tenue en modo oscuro**
+  (`opacity-30`); el modo claro no se verificó (test-038, TC-038-002).
+
+## spec-035 — e2e con datos reales
+
+- Los casos `AC-9` de deudas ("editar la deuda regenera solo las cuotas
+  futuras" y "eliminar la deuda desasocia las cuotas vencidas…") buscan la cuota
+  en `GET /expenses?year&month`, que pagina de 20 en 20. Con una copia de
+  producción (muchos gastos en el mes actual y el anterior) la cuota queda fuera
+  de la primera página y fallan (44/46 al correr `e2e-035` contra Neon, 2026-12-09).
+  Sin confirmar contra una base limpia; si el diagnóstico es correcto, pasar
+  `limit=100` en esas consultas.

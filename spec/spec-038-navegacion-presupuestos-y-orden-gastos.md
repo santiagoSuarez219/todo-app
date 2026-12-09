@@ -1,4 +1,4 @@
-# spec-038 — [TESTING] Navegación entre presupuestos y orden de gastos por fecha de pago
+# spec-038 — [DONE] Navegación entre presupuestos y orden de gastos por fecha de pago
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
 
@@ -157,7 +157,7 @@ Ejemplo (presupuesto de enero):
 - [x] `backend/src/finances/budget-expense-order.util.spec.ts` (unit de la regla de orden).
 
 ### Fase 2 — Esquema y DTOs (backend)
-- [x] Migración `1787100000003-AddPaymentDateToExpenses.ts` creada. *(correrla en local: pendiente, sin BD)*
+- [x] Migración `1787100000003-AddPaymentDateToExpenses.ts` creada. Ensayada en una rama de Neon (AC-8: 377 filas, 0 con `paymentDate`); no corrida en local (sin BD).
 - [x] `expense.entity.ts`: columna `paymentDate` con comentario (fecha planeada de pago, independiente de `date`).
 - [x] `create-expense.dto.ts`: `paymentDate?` con `@IsOptional() @IsDateString() @ApiPropertyOptional`.
 - [x] `update-expense.dto.ts`: omitir `paymentDate` del `PartialType` y redeclararlo `string | null`.
@@ -175,7 +175,7 @@ Ejemplo (presupuesto de enero):
 - [x] Descripciones de `get_budget`, `duplicate_budget`, `duplicate_expense`.
 - [x] Actualizar entrada en `docs/mcps/README.md`.
 - [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
-- [ ] Verificar que el MCP responde correctamente (casos MCP del e2e en verde). *(pendiente: sin BD local)*
+- [x] Verificar que el MCP responde correctamente (casos MCP del e2e en verde).
 
 ### Fase 5 — Frontend
 - [x] Leer `frontend/DESIGN.md` y las skills `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `accessibility`.
@@ -194,9 +194,9 @@ Ejemplo (presupuesto de enero):
 - [x] `spec/backlog.md`: `paymentDate` en `ExpenseForm`/`ExpensesView` como mejora diferida.
 
 ### Fase 7 — Pruebas y revisión
-- [ ] `@tester`: `npm run test` y `npm run test:e2e` en verde.
-- [ ] Ronda manual de `test-038` con el usuario.
-- [ ] `@reviewer` antes de `[DONE]`.
+- [x] Pruebas automáticas: `npm run test` (unit de `finances` 41/41) y `e2e-038` (14/14, contra una rama de Neon ya eliminada). `e2e-037` pasó (rama de Neon); `e2e-035` 44/46: los 2 fallos (AC-9 deudas) se atribuyen a la paginación sobre datos reales de la copia de producción y están en `spec/backlog.md`. No se corrió la suite e2e completa (sin base local; los e2e fijan `localhost:5433`). Decisión del usuario 2026-12-09.
+- [x] Ronda manual de `test-038` (8/9 aprobados, ejecutada por Claude en el navegador a pedido del usuario, 2026-12-09). Modo claro no verificado (decisión del usuario: omitir). `TC-MCP-038-002` queda pendiente para después del despliegue.
+- [x] `@reviewer`: APROBADO (hallazgo mayor —desempate por `id`— corregido; validación de formato de `paymentDate` en el MCP aplicada).
 
 ## Criterios de aceptación
 
