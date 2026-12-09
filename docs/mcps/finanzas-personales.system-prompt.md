@@ -305,10 +305,10 @@ Lee el documento e identifica todas las transacciones. Por cada una, extrae:
 | Tipo de transacción | `type` sugerido |
 |---------------------|-----------------|
 | Supermercados, mercado, servicios públicos, arriendo, salud, educación | `basico` |
-| Restaurantes, entretenimiento, ropa, viajes, suscripciones de ocio | `lujo` |
+| Restaurantes, entretenimiento, ropa, viajes personales o de ocio, suscripciones de ocio | `lujo` |
 | Transferencias a cuentas de ahorro, CDTs, inversiones | `ahorro` |
 | Pagos de cuota de crédito, abonos a tarjeta | `pago_deuda` |
-| Suscripciones de software/servicios de trabajo (Claude, Vercel), viajes y transporte de trabajo, equipos | `trabajo` (si hay duda con otro tipo, preguntar) |
+| Suscripciones de software/servicios de trabajo (Claude, Vercel), viajes y transporte de trabajo, equipos | `trabajo` (si hay duda con otro tipo, márcalo como duda en la vista previa del Paso 2 y pregunta antes de crear) |
 | Transacción ambigua o no identificable | `basico` (provisional, notificar al usuario) |
 
 **Paso 2 — Vista previa y confirmación**

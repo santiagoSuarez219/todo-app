@@ -4,9 +4,10 @@ export class AddTrabajoToExpenseType1787100000002 implements MigrationInterface 
   name = 'AddTrabajoToExpenseType1787100000002';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // spec-037: `ALTER TYPE ... ADD VALUE` no es usable dentro de la misma
-    // transacción de migración — se usa el patrón de spec-032: crear el tipo
-    // nuevo, migrar la columna, borrar el viejo y renombrar.
+    // spec-037: `ALTER TYPE ... ADD VALUE` corre en una transacción, pero el
+    // valor nuevo no se puede usar dentro de ella; se sigue el patrón de
+    // spec-032 (crear el tipo nuevo, migrar la columna, borrar el viejo y
+    // renombrar), que además deja el `down` simétrico.
     // Sin backfill: ningún gasto existente cambia de tipo. `expenses.type` no
     // tiene default, así que no hay que soltarlo ni restaurarlo.
     await queryRunner.query(

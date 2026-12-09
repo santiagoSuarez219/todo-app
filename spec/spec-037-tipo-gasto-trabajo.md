@@ -129,6 +129,11 @@ Se agrega un quinto tipo, `trabajo`.
 - [x] Ejecutada contra una rama de Neon (`test-spec-037`, copia de producción, PG18; no hay base local): `enum_range` incluye `trabajo`, los conteos por tipo no cambian (AC-8: 147 basico, 159 lujo, 4 ahorro, 67 pago_deuda) y `down` + `up` verificados.
 - [x] `npx eslint <archivos>` **sin `--fix`** y `npm run build`.
 
+> Nota (2026-12-09): al ejecutar e2e-037 por primera vez se corrigió un error
+> del propio test (`duplicate` de presupuesto devuelve `data.budget.id`, no
+> `data.id`); no cambia lo que se verifica. `@reviewer`: APROBADO; se aplicó su
+> corrección del solapamiento de "viajes" en el system prompt.
+
 ### Fase 3 — Frontend
 > Leer `frontend/DESIGN.md` y las skills `react-best-practices`,
 > `react-hook-form`, `zod` y `tailwind-css-patterns` antes de escribir código.
