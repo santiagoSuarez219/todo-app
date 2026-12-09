@@ -145,7 +145,14 @@ export class ExpensesService {
     }
 
     const { budgetId: _budgetId, creditCardId: _creditCardId, ...rest } = dto;
-    Object.assign(expense, rest);
+    // spec-038: los campos redeclarados en el DTO (paymentDate) llegan como
+    // `undefined` explícito cuando no se envían; copiarlos los borraría.
+    Object.assign(
+      expense,
+      Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => v !== undefined),
+      ),
+    );
     return withExecutionStatus(await this.expensesRepository.save(expense));
   }
 
