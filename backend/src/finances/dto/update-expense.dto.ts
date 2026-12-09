@@ -1,5 +1,5 @@
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { IsDateString, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 import { CreateExpenseDto } from './create-expense.dto';
 
 // spec-035: `budgetId` admite `null` explícito para desvincular un gasto de
@@ -8,7 +8,7 @@ import { CreateExpenseDto } from './create-expense.dto';
 // CreateExpenseDto vía PartialType; `budgetId` se omite ahí para poder
 // redeclararlo con un tipo distinto (string | null).
 export class UpdateExpenseDto extends PartialType(
-  OmitType(CreateExpenseDto, ['budgetId'] as const),
+  OmitType(CreateExpenseDto, ['budgetId', 'paymentDate'] as const),
 ) {
   @ApiPropertyOptional({
     example: null,
@@ -20,4 +20,14 @@ export class UpdateExpenseDto extends PartialType(
   @IsUUID()
   @IsOptional()
   budgetId?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'Fecha planeada de pago (spec-038). `null` la borra.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsDateString()
+  @IsOptional()
+  paymentDate?: string | null;
 }

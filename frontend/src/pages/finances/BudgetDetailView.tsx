@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useBudget, useUpdateBudget, useMonthlyExpenseSummary, useDuplicateBudget } from '../../hooks/finances/useBudgets';
 import { useCreateExpense, useUpdateExpense, useDeleteExpense } from '../../hooks/finances/useExpenses';
@@ -9,7 +9,7 @@ import Modal from '../../components/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { ExpenseType } from '../../types';
 import { translateBudgetError } from '../../lib/translateBudgetError';
-import type { Expense, CreateExpenseDto, UpdateBudgetDto, UpdateExpenseDto, DuplicateBudgetResult } from '../../types';
+import type { Expense, BudgetNeighbor, CreateExpenseDto, UpdateBudgetDto, UpdateExpenseDto, DuplicateBudgetResult } from '../../types';
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -43,12 +43,24 @@ interface EditState {
   plannedAmount: string;
   amount: string;
   date: string;
+  paymentDate: string;
   type: ExpenseType;
 }
 
-const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', type: ExpenseType.BASICO };
+const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', paymentDate: '', type: ExpenseType.BASICO };
 
+// Duración del resaltado de la fila recién guardada (spec-038, D5).
+const HIGHLIGHT_MS = 1500;
+
+// spec-038: `key={id}` reinicia todo el estado local (edición inline, modales,
+// banner de duplicado, formulario de gasto planeado) al saltar de un
+// presupuesto a otro con los botones anterior/siguiente.
 export default function BudgetDetailView() {
+  const { id } = useParams<{ id: string }>();
+  return <BudgetDetailContent key={id} />;
+}
+
+function BudgetDetailContent() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -67,6 +79,18 @@ export default function BudgetDetailView() {
   const [editState, setEditState] = useState<EditState>(EMPTY_EDIT_STATE);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [duplicateSuccess, setDuplicateSuccess] = useState<DuplicateBudgetResult | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+  }, []);
+
+  function highlightRow(expenseId: string) {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    setHighlightedId(expenseId);
+    highlightTimer.current = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
+  }
 
   function startEditing(expense: Expense) {
     setEditingExpenseId(expense.id);
@@ -75,6 +99,7 @@ export default function BudgetDetailView() {
       plannedAmount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
       amount: expense.amount != null ? String(expense.amount) : '',
       date: expense.date ?? '',
+      paymentDate: expense.paymentDate ?? '',
       type: expense.type,
     });
   }
@@ -88,6 +113,7 @@ export default function BudgetDetailView() {
       plannedAmount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
       amount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
       date: new Date().toISOString().slice(0, 10),
+      paymentDate: expense.paymentDate ?? '',
       type: expense.type,
     });
   }
@@ -105,12 +131,20 @@ export default function BudgetDetailView() {
     if (newAmount !== (expense.amount ?? undefined)) dto.amount = newAmount;
     const newDate = editState.date || undefined;
     if (newDate !== (expense.date ?? undefined)) dto.date = newDate;
+    // spec-038: vaciar el campo envía `null` explícito (borra la fecha de pago).
+    const newPaymentDate = editState.paymentDate || null;
+    if (newPaymentDate !== (expense.paymentDate ?? null)) dto.paymentDate = newPaymentDate;
     if (editState.type !== expense.type) dto.type = editState.type;
 
     if (Object.keys(dto).length > 0) {
       await updateExpense({ id: expense.id, dto });
+      highlightRow(expense.id);
     }
     setEditingExpenseId(null);
+  }
+
+  function goToBudget(neighborId: string) {
+    navigate(`/finances/budgets/${neighborId}`);
   }
 
   async function handleUpdateBudget(dto: UpdateBudgetDto) {
@@ -162,9 +196,13 @@ export default function BudgetDetailView() {
             Presupuestos
           </button>
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{budget.name}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            {MONTHS[budget.month - 1]} {budget.year}
-          </p>
+          <div className="flex items-center gap-1 mt-0.5">
+            <NeighborButton direction="previous" neighbor={budget.previousBudget} disabled={!!editingExpenseId} onGo={goToBudget} />
+            <p className="text-sm text-gray-500 dark:text-gray-400 min-w-32 text-center" aria-live="polite">
+              {MONTHS[budget.month - 1]} {budget.year}
+            </p>
+            <NeighborButton direction="next" neighbor={budget.nextBudget} disabled={!!editingExpenseId} onGo={goToBudget} />
+          </div>
         </div>
         <div className="flex gap-2">
           <button
@@ -326,7 +364,8 @@ export default function BudgetDetailView() {
                   <th className="text-left px-4 py-2 font-medium">Tipo</th>
                   <th className="text-right px-4 py-2 font-medium">Planeado</th>
                   <th className="text-right px-4 py-2 font-medium">Real</th>
-                  <th className="text-left px-4 py-2 font-medium">Fecha</th>
+                  <th className="text-left px-4 py-2 font-medium">Fecha de pago</th>
+                  <th className="text-left px-4 py-2 font-medium">Fecha ejecución</th>
                   <th className="px-4 py-2 w-32" />
                 </tr>
               </thead>
@@ -385,7 +424,18 @@ export default function BudgetDetailView() {
                         <td className="px-4 py-2">
                           <input
                             type="date"
+                            value={editState.paymentDate}
+                            onChange={(e) => setEditState((s) => ({ ...s, paymentDate: e.target.value }))}
+                            aria-label="Fecha de pago"
+                            className="text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            disabled={isSaving}
+                          />
+                        </td>
+                        <td className="px-4 py-2">
+                          <input
+                            type="date"
                             value={editState.date}
+                            aria-label="Fecha de ejecución"
                             onChange={(e) => setEditState((s) => ({ ...s, date: e.target.value }))}
                             className="text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                             disabled={isSaving}
@@ -427,7 +477,14 @@ export default function BudgetDetailView() {
                   const isPlannedOnly = expense.executionStatus === 'planned';
 
                   return (
-                    <tr key={expense.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors group">
+                    <tr
+                      key={expense.id}
+                      className={`transition-colors duration-500 group ${
+                        highlightedId === expense.id
+                          ? 'bg-green-100 dark:bg-green-900/30'
+                          : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'
+                      }`}
+                    >
                       <td className="px-4 py-3 text-gray-900 dark:text-white">
                         <div className="flex items-center gap-2">
                           <span>{expense.description}</span>
@@ -451,6 +508,9 @@ export default function BudgetDetailView() {
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
                         {expense.amount != null ? COP.format(expense.amount) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
+                        {expense.paymentDate ?? '—'}
                       </td>
                       <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
                         {expense.date ?? '—'}
@@ -500,7 +560,7 @@ export default function BudgetDetailView() {
                   <td className="px-4 py-3 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400" colSpan={2}>Total</td>
                   <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">{COP.format(plannedTotal)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">{COP.format(budget.executedTotal ?? 0)}</td>
-                  <td colSpan={2} />
+                  <td colSpan={3} />
                 </tr>
               </tfoot>
             </table>
@@ -586,5 +646,40 @@ export default function BudgetDetailView() {
         loading={isDeletingExpense}
       />
     </div>
+  );
+}
+
+// spec-038: botón anterior/siguiente. Deshabilitado en los extremos (sin
+// vecino) y mientras hay una fila en edición, para no perder el borrador.
+function NeighborButton({
+  direction,
+  neighbor,
+  disabled,
+  onGo,
+}: {
+  direction: 'previous' | 'next';
+  neighbor: BudgetNeighbor | null | undefined;
+  disabled: boolean;
+  onGo: (id: string) => void;
+}) {
+  const isPrevious = direction === 'previous';
+  const label = neighbor
+    ? `${isPrevious ? 'Presupuesto anterior' : 'Presupuesto siguiente'}: ${MONTHS[neighbor.month - 1]} ${neighbor.year}`
+    : isPrevious
+      ? 'No hay presupuesto anterior'
+      : 'No hay presupuesto siguiente';
+  return (
+    <button
+      type="button"
+      onClick={() => neighbor && onGo(neighbor.id)}
+      disabled={!neighbor || disabled}
+      aria-label={label}
+      title={label}
+      className="p-1 rounded text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
+    >
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d={isPrevious ? 'M15.75 19.5 8.25 12l7.5-7.5' : 'm8.25 4.5 7.5 7.5-7.5 7.5'} />
+      </svg>
+    </button>
   );
 }

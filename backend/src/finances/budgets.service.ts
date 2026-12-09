@@ -15,6 +15,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { ExpenseType } from '../common/enums/expense-type.enum';
 import { ExpensesService } from './expenses.service';
 import { withExecutionStatus } from './expense-execution-status.util';
+import { sortBudgetExpenses } from './budget-expense-order.util';
 
 // spec-035: reemplaza a BudgetTypeSummary (que sumaba plannedAmount de
 // BudgetItem y amount de Expense en el mismo acumulador — la causa del
@@ -28,7 +29,17 @@ export interface TypeBreakdown {
   executedPct: number;
 }
 
+// spec-038: presupuesto vecino (anterior/siguiente en orden cronológico).
+export interface BudgetNeighbor {
+  id: string;
+  name: string;
+  month: number;
+  year: number;
+}
+
 export interface BudgetDetail extends Budget {
+  previousBudget: BudgetNeighbor | null;
+  nextBudget: BudgetNeighbor | null;
   totalIncome: number;
   plannedTotal: number;
   executedTotal: number;
@@ -146,19 +157,65 @@ export class BudgetsService {
       .getRawOne()
       .then((r) => Number(r.total));
 
-    const expenses = (budget.expenses ?? []).map((e) => withExecutionStatus(e));
+    const expenses = sortBudgetExpenses(
+      (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
+    );
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
     const byType = this.computeTypeBreakdown(expenses, totalIncome);
+    const { previousBudget, nextBudget } = await this.findNeighbors(
+      budget.year,
+      budget.month,
+    );
 
     return {
       ...budget,
+      expenses,
+      previousBudget,
+      nextBudget,
       totalIncome,
       plannedTotal,
       executedTotal,
       variance: plannedTotal - executedTotal,
       byType,
     };
+  }
+
+  // spec-038: vecinos por (year, month), saltando meses sin presupuesto.
+  // Apoyado en UQ_budgets_month_year; dos consultas con LIMIT 1.
+  private async findNeighbors(
+    year: number,
+    month: number,
+  ): Promise<{
+    previousBudget: BudgetNeighbor | null;
+    nextBudget: BudgetNeighbor | null;
+  }> {
+    const pick = (b: Budget | null): BudgetNeighbor | null =>
+      b ? { id: b.id, name: b.name, month: b.month, year: b.year } : null;
+
+    const [previous, next] = await Promise.all([
+      this.budgetsRepository
+        .createQueryBuilder('b')
+        .where('b.year < :year OR (b.year = :year AND b.month < :month)', {
+          year,
+          month,
+        })
+        .orderBy('b.year', 'DESC')
+        .addOrderBy('b.month', 'DESC')
+        .limit(1)
+        .getOne(),
+      this.budgetsRepository
+        .createQueryBuilder('b')
+        .where('b.year > :year OR (b.year = :year AND b.month > :month)', {
+          year,
+          month,
+        })
+        .orderBy('b.year', 'ASC')
+        .addOrderBy('b.month', 'ASC')
+        .limit(1)
+        .getOne(),
+    ]);
+    return { previousBudget: pick(previous), nextBudget: pick(next) };
   }
 
   private sumPlanned(expenses: Expense[]): number {
@@ -366,6 +423,15 @@ export class BudgetsService {
           manager.create(Expense, {
             description: expense.description,
             plannedAmount: expense.plannedAmount,
+            paymentDate: expense.paymentDate
+              ? this.shiftDate(
+                  expense.paymentDate,
+                  sourceBudget.month,
+                  sourceBudget.year,
+                  dto.month,
+                  dto.year,
+                )
+              : null,
             type: expense.type,
             creditCard: expense.creditCard
               ? { id: expense.creditCard.id }
@@ -404,7 +470,14 @@ export class BudgetsService {
       const plannedTotal = this.sumPlanned(copiedExpenses);
       const byType = this.computeTypeBreakdown(copiedExpenses, totalIncome);
 
+      const { previousBudget, nextBudget } = await this.findNeighbors(
+        savedBudget.year,
+        savedBudget.month,
+      );
+
       const budgetDetail: BudgetDetail = {
+        previousBudget,
+        nextBudget,
         id: savedBudget.id,
         name: savedBudget.name,
         month: savedBudget.month,

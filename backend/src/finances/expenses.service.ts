@@ -145,7 +145,14 @@ export class ExpensesService {
     }
 
     const { budgetId: _budgetId, creditCardId: _creditCardId, ...rest } = dto;
-    Object.assign(expense, rest);
+    // spec-038: los campos redeclarados en el DTO (paymentDate) llegan como
+    // `undefined` explícito cuando no se envían; copiarlos los borraría.
+    Object.assign(
+      expense,
+      Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => v !== undefined),
+      ),
+    );
     return withExecutionStatus(await this.expensesRepository.save(expense));
   }
 
@@ -171,9 +178,20 @@ export class ExpensesService {
       );
     }
 
+    // spec-038: paymentDate se desplaza al mes destino (día recortado).
+    const destPaymentDate = sourceExpense.paymentDate
+      ? this.shiftDate(
+          sourceExpense.paymentDate,
+          Number(sourceExpense.paymentDate.split('-')[1]),
+          dto.month,
+          dto.year,
+        )
+      : null;
+
     const newExpense = this.expensesRepository.create({
       description: sourceExpense.description,
       plannedAmount: sourceExpense.plannedAmount,
+      paymentDate: destPaymentDate,
       amount: sourceExpense.amount,
       type: sourceExpense.type,
       date: destDate,

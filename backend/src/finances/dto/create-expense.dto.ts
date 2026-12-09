@@ -42,6 +42,15 @@ export class CreateExpenseDto {
   date?: string;
 
   @ApiPropertyOptional({
+    example: '2026-06-05',
+    description:
+      'Fecha planeada de pago (spec-038). Independiente de `date` (ejecución real).',
+  })
+  @IsDateString()
+  @IsOptional()
+  paymentDate?: string;
+
+  @ApiPropertyOptional({
     example: 150000,
     description: 'Monto planeado del presupuesto.',
   })
