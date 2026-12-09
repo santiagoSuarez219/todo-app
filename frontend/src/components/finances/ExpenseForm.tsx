@@ -44,6 +44,7 @@ const TYPE_LABELS: Record<ExpenseType, string> = {
   lujo: 'Lujo',
   ahorro: 'Ahorro',
   pago_deuda: 'Pago de deuda',
+  trabajo: 'Trabajo',
 };
 
 const inputCls =
