@@ -1,8 +1,9 @@
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ExpenseType } from '../../types';
+import { ExpenseType, SavingsMovement } from '../../types';
 import type { CreateExpenseDto } from '../../types';
+import { useSavingsGoals } from '../../hooks/finances/useSavingsGoals';
 
 // spec-035: reemplaza a BudgetItemForm — agregar un ítem al presupuesto es
 // ahora crear un Expense con `plannedAmount` + `budgetId`, sin `amount`/
@@ -21,6 +22,9 @@ const schema = z.object({
   type: z.enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'] as const),
   // spec-038: opcional; '' nunca se envía (se convierte a undefined).
   paymentDate: z.string().optional(),
+  // spec-039: solo aplican con type 'ahorro'; se limpian al cambiar de tipo.
+  savingsMovement: z.nativeEnum(SavingsMovement),
+  savingsGoalId: z.union([z.literal(''), z.string().uuid()]).optional(),
 });
 
 type FormValues = z.output<typeof schema>;
@@ -35,17 +39,32 @@ interface Props {
 }
 
 export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Props) {
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<z.input<typeof schema>, unknown, FormValues>({
+  const { data: activeGoals = [] } = useSavingsGoals('activa');
+  const { register, handleSubmit, reset, control, setValue, formState: { errors } } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { description: '', plannedAmount: undefined, type: 'basico', paymentDate: '' },
+    defaultValues: {
+      description: '',
+      plannedAmount: undefined,
+      type: 'basico',
+      paymentDate: '',
+      savingsMovement: SavingsMovement.APORTE,
+      savingsGoalId: '',
+    },
   });
+  const type = useWatch({ control, name: 'type' });
+  const isSavings = type === 'ahorro';
+  const typeField = register('type');
 
   async function handleAdd(values: FormValues) {
+    const { savingsMovement, savingsGoalId, ...rest } = values;
     await onSubmit({
-      ...values,
+      ...rest,
       paymentDate: values.paymentDate || undefined,
       budgetId,
       type: values.type,
+      ...(values.type === 'ahorro'
+        ? { savingsMovement, ...(savingsGoalId ? { savingsGoalId } : {}) }
+        : {}),
     });
     reset();
   }
@@ -76,7 +95,19 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
         )}
       </div>
       <div className="w-36 shrink-0">
-        <select {...register('type')} className={`${inputCls} w-full`}>
+        <select
+          {...typeField}
+          onChange={(e) => {
+            typeField.onChange(e);
+            // Al salir de 'ahorro' se limpian movimiento y meta.
+            if (e.target.value !== 'ahorro') {
+              setValue('savingsMovement', SavingsMovement.APORTE);
+              setValue('savingsGoalId', '');
+            }
+          }}
+          aria-label="Tipo"
+          className={`${inputCls} w-full`}
+        >
           {Object.entries(EXPENSE_TYPE_LABELS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
@@ -94,6 +125,33 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
           className={`${inputCls} w-full`}
         />
       </div>
+      {isSavings && (
+        <>
+          <div className="w-40 shrink-0">
+            <select
+              {...register('savingsMovement')}
+              aria-label="Movimiento de ahorro"
+              className={`${inputCls} w-full`}
+            >
+              <option value="aporte">Aporte ↑</option>
+              <option value="retiro">Retiro ↓</option>
+            </select>
+          </div>
+          <div className="w-44 shrink-0">
+            <select
+              {...register('savingsGoalId')}
+              aria-label="Meta de ahorro (opcional)"
+              title="Meta de ahorro (opcional)"
+              className={`${inputCls} w-full`}
+            >
+              <option value="">Fondo general</option>
+              {activeGoals.map((g) => (
+                <option key={g.id} value={g.id}>{g.name}</option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
       <button
         type="submit"
         disabled={loading}

@@ -21,6 +21,8 @@ const ROUTE_TITLES: { pattern: string; label: string }[] = [
   { pattern: '/finances/budgets', label: 'Presupuestos' },
   { pattern: '/finances/budgets/:id', label: 'Presupuesto' },
   { pattern: '/finances/debts', label: 'Deudas' },
+  { pattern: '/finances/savings', label: 'Ahorros' },
+  { pattern: '/finances/savings/goals/:id', label: 'Meta de ahorro' },
 ];
 
 export function usePageTitle() {

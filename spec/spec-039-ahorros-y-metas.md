@@ -298,26 +298,26 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 - [x] `BudgetsService`: retiros fuera de los totales y de `byType`, `savingsWithdrawals`, `cardTotals` con retiros, `findAll`, `findOne` con join, `duplicate()` (exclusión + copia de `savingsMovement`).
 
 ### Fase 5 — Frontend
-- [ ] Leer `frontend/DESIGN.md` y las skills `frontend-design`, `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `composition-patterns` y `accessibility`.
-- [ ] Tipos, servicios, hooks, query keys e invalidaciones.
-- [ ] Componentes y páginas de ahorros; rutas, sidebar y dashboard.
-- [ ] Formularios de gasto, `ExpenseCard` y `BudgetDetailView` (685 líneas: leer por secciones antes de editar).
-- [ ] Lista de deseos: "Crear meta" y chip.
-- [ ] `DESIGN.md`: chip de movimiento (T5).
-- [ ] `npm run build` y `npm run lint` en `frontend/`.
+- [x] Leer `frontend/DESIGN.md` y las skills `frontend-design`, `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `composition-patterns` y `accessibility`.
+- [x] Tipos, servicios, hooks, query keys e invalidaciones.
+- [x] Componentes y páginas de ahorros; rutas, sidebar y dashboard.
+- [x] Formularios de gasto, `ExpenseCard` y `BudgetDetailView` (685 líneas: leer por secciones antes de editar).
+- [x] Lista de deseos: "Crear meta" y chip.
+- [x] `DESIGN.md`: chip de movimiento (T5).
+- [x] `npm run build` y `npm run lint` en `frontend/`.
 
 ### Fase 6 — MCP: actualizar `todo-api`
 > Detalle en "Evaluación MCP — diseño detallado (@mcp-builder)". Se ejecuta antes de la fase de pruebas e2e para que `@tester` valide también las tools.
-- [ ] Inyectar `SavingsService` y `SavingsGoalsService` en `McpService` (exportarlos desde `FinancesModule`).
-- [ ] Modificar `create_expense`, `update_expense` y `list_expenses` (campos y filtros nuevos); actualizar las descripciones de `get_expense`, `get_budget`, `get_monthly_expense_summary`, `duplicate_budget`, `duplicate_expense` y `delete_budget`.
-- [ ] Agregar las 8 tools nuevas: `get_savings_summary`, `update_savings_fund`, `list_savings_goals`, `get_savings_goal`, `create_savings_goal`, `update_savings_goal`, `purchase_savings_goal` y `cancel_savings_goal` (schemas Zod idénticos a los DTOs). `delete_savings_goal` NO se expone (precedente de deudas).
-- [ ] Actualizar `docs/mcps/README.md` (propósito, nota spec-039, conteos 50 financieras / 77 totales).
-- [ ] Actualizar `docs/mcps/finanzas-personales.system-prompt.md` (modelo de datos, herramientas, reglas, flujos y límites) y `finanzas-personales.capacidades.md`.
-- [ ] Verificar contra `tools/list` y una llamada por tool que el MCP responde según el contrato (casos `TC-MCP-039-001` a `026`).
+- [x] Inyectar `SavingsService` y `SavingsGoalsService` en `McpService` (exportarlos desde `FinancesModule`).
+- [x] Modificar `create_expense`, `update_expense` y `list_expenses` (campos y filtros nuevos); actualizar las descripciones de `get_expense`, `get_budget`, `get_monthly_expense_summary`, `duplicate_budget`, `duplicate_expense` y `delete_budget`.
+- [x] Agregar las 8 tools nuevas: `get_savings_summary`, `update_savings_fund`, `list_savings_goals`, `get_savings_goal`, `create_savings_goal`, `update_savings_goal`, `purchase_savings_goal` y `cancel_savings_goal` (schemas Zod idénticos a los DTOs). `delete_savings_goal` NO se expone (precedente de deudas).
+- [x] Actualizar `docs/mcps/README.md` (propósito, nota spec-039, conteos 50 financieras / 77 totales).
+- [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md` (modelo de datos, herramientas, reglas, flujos y límites) y `finanzas-personales.capacidades.md`.
+- [x] Verificar contra `tools/list` y una llamada por tool que el MCP responde según el contrato (casos `TC-MCP-039-001` a `026`).
 
 ### Fase 7 — Documentación técnica
-- [ ] `backend/CLAUDE.md`, `frontend/CLAUDE.md` y el `CLAUDE.md` raíz.
-- [ ] `spec/backlog.md`: lo que queda fuera del alcance.
+- [x] `backend/CLAUDE.md`, `frontend/CLAUDE.md` y el `CLAUDE.md` raíz.
+- [x] `spec/backlog.md`: lo que queda fuera del alcance.
 
 ### Fase 8 — Pruebas y revisión
 - [ ] Ensayar la migración en una rama de Neon (conteo de gastos `ahorro` antes y después, todos `aporte`; totales mensuales sin cambios).

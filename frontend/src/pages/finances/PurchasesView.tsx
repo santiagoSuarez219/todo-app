@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePurchases, useCreatePurchase, useUpdatePurchase, useDeletePurchase } from '../../hooks/finances/usePurchases';
 import PurchaseCard from '../../components/finances/PurchaseCard';
 import PurchaseForm from '../../components/finances/PurchaseForm';
+import { SavingsGoalForm } from '../../components/finances/SavingsGoalForm';
+import { useSavingsGoals, useCreateSavingsGoal } from '../../hooks/finances/useSavingsGoals';
 import Modal from '../../components/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
-import { PurchaseStatus, type Purchase, type CreatePurchaseDto } from '../../types';
+import { PurchaseStatus, type Purchase, type CreatePurchaseDto, type CreateSavingsGoalDto, type SavingsGoal } from '../../types';
 
 type TabStatus = 'todos' | PurchaseStatus;
 
@@ -25,6 +27,22 @@ export default function PurchasesView() {
   const { mutateAsync: update, isPending: isUpdating } = useUpdatePurchase();
   const { mutate: remove, isPending: isDeleting } = useDeletePurchase();
 
+  // spec-039 (T6): mapa purchaseId → meta, resuelto en el frontend. Si un deseo
+  // tuvo varias metas, gana la activa.
+  const { data: goals = [] } = useSavingsGoals();
+  const { mutateAsync: createGoal, isPending: isCreatingGoal } = useCreateSavingsGoal();
+  const goalByPurchase = useMemo(() => {
+    const map = new Map<string, SavingsGoal>();
+    for (const g of goals) {
+      if (!g.purchaseId) continue;
+      const current = map.get(g.purchaseId);
+      if (!current || (current.status !== 'activa' && g.status === 'activa')) map.set(g.purchaseId, g);
+    }
+    return map;
+  }, [goals]);
+  const [goalFor, setGoalFor] = useState<Purchase | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Purchase | null>(null);
   const [toDelete, setToDelete] = useState<Purchase | null>(null);
@@ -42,6 +60,21 @@ export default function PurchasesView() {
   function closeModal() {
     setModalOpen(false);
     setEditing(null);
+  }
+
+  function closeGoalModal() {
+    setGoalFor(null);
+    setGoalError(null);
+  }
+
+  async function handleCreateGoal(dto: CreateSavingsGoalDto) {
+    try {
+      setGoalError(null);
+      await createGoal(dto);
+      closeGoalModal();
+    } catch (err) {
+      setGoalError(err instanceof Error && err.message ? err.message : 'No se pudo crear la meta');
+    }
   }
 
   async function handleSubmit(dto: CreatePurchaseDto) {
@@ -99,6 +132,8 @@ export default function PurchasesView() {
             purchase={purchase}
             onEdit={openEdit}
             onDelete={setToDelete}
+            goal={goalByPurchase.get(purchase.id) ?? null}
+            onCreateGoal={setGoalFor}
           />
         ))}
       </div>
@@ -110,6 +145,23 @@ export default function PurchasesView() {
             onSubmit={handleSubmit}
             onCancel={closeModal}
             loading={isCreating || isUpdating}
+          />
+        </Modal>
+      )}
+
+      {goalFor && (
+        <Modal title="Crear meta de ahorro" onClose={closeGoalModal}>
+          {goalError && (
+            <div role="alert" className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-sm text-red-700 dark:text-red-300 mb-4">
+              {goalError}
+            </div>
+          )}
+          <SavingsGoalForm
+            mode="create"
+            purchase={goalFor}
+            onSubmit={handleCreateGoal}
+            onCancel={closeGoalModal}
+            loading={isCreatingGoal}
           />
         </Modal>
       )}
