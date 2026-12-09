@@ -8,12 +8,13 @@
 
 | Recurso | Endpoint de creación | Identificador | Eliminado |
 |---------|----------------------|---------------|-----------|
-| Presupuesto `[TEST-037] Presupuesto` del mes en curso (solo si el mes no tiene uno; si ya existe, se reutiliza y **no** se borra) | `POST /finances/budgets` | `{{id}}` | ⬜ |
-| Gasto `[TEST-037] Mercado` (`type: basico`, `amount` + `date` de hoy) para TC-037-003 | `POST /finances/expenses` | `{{id}}` | ⬜ |
+| Presupuesto del mes en curso (ya existía: "Presupuesto - Diciembre 2026", se reutiliza y **no** se borra) | — | `e61e6b90-ecf9-41ed-810e-a81ece40c743` | N/A |
+| Gasto `[TEST-037] Mercado` (`type: basico`, `amount` 50000, `date` 2026-12-09) para TC-037-003 | `POST /finances/expenses` | `c5a644a9-f00a-42b1-8f4b-54858c7d8078` | ⬜ |
 | Gastos creados desde la UI durante la ronda (TC-037-001, 002) y vía MCP (TC-MCP-037-001) | UI / MCP | `{{ids}}` | ⬜ |
 
-**Entorno de pruebas:** desarrollo — frontend `http://localhost:5173`, backend `http://localhost:3003/api/v1`
-**Fecha de la ronda:** {{fecha}}
+**Entorno de pruebas:** rama temporal de Neon `test-spec-037` (copia de producción, PG18, creada 2026-12-09; no hay base local) — frontend `http://localhost:5173`, backend `http://localhost:3003/api/v1`. Las escrituras no afectan a producción.
+**Fecha de la ronda:** 2026-12-09
+**Línea base del presupuesto de diciembre (antes de la ronda):** planeado 4.712.025, ejecutado 11.468.397,12; por tipo: pago_deuda 1.950.232 / 7.348.511,12 y basico 2.761.793 / 4.119.886 (sin el gasto `[TEST-037] Mercado`, que suma 50.000 ejecutado a `basico`).
 
 ## Casos de prueba
 
