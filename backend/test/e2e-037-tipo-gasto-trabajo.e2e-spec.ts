@@ -345,7 +345,7 @@ describe('spec-037 — Tipo de gasto trabajo (e2e)', () => {
         .set('Cookie', authCookies)
         .send({ month, year: DUPLICATE_TARGET_YEAR })
         .expect(201);
-      const targetId = duplicated.body.data.id;
+      const targetId = duplicated.body.data.budget.id;
       createdBudgetIds.push(targetId);
 
       const target = await getBudget(targetId);

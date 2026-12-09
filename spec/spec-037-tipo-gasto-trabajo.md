@@ -126,8 +126,7 @@ Se agrega un quinto tipo, `trabajo`.
 - [x] `1787100000002-AddTrabajoToExpenseType.ts`: `up` amplía el enum con el
       patrón de spec-032; `down` convierte `trabajo` → `basico` (D2) y lo
       reduce. Comentario: sin backfill.
-- [ ] (PENDIENTE: base local apagada) Ejecutar contra la base de desarrollo y verificar
-      `enum_range(NULL::expenses_type_enum)`.
+- [x] Ejecutada contra una rama de Neon (`test-spec-037`, copia de producción, PG18; no hay base local): `enum_range` incluye `trabajo`, los conteos por tipo no cambian (AC-8: 147 basico, 159 lujo, 4 ahorro, 67 pago_deuda) y `down` + `up` verificados.
 - [x] `npx eslint <archivos>` **sin `--fix`** y `npm run build`.
 
 ### Fase 3 — Frontend
@@ -145,7 +144,7 @@ Se agrega un quinto tipo, `trabajo`.
 - [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
 - [x] Verificar `docs/mcps/README.md` (no hay tools nuevas; confirmar que no
       enumera los tipos).
-- [ ] Verificar `TC-MCP-037-*` por JSON-RPC contra el backend de desarrollo.
+- [x] `create_expense`/`update_expense` con `trabajo` verificados por JSON-RPC dentro de e2e-037 (AC-6) contra la rama de Neon. Los `TC-MCP-037` manuales con el agente real siguen en la ronda de la Fase 6.
 
 ### Fase 5 — Documentación técnica
 - [x] `backend/CLAUDE.md`: `Expense.type`, bloque de enums y lista de
