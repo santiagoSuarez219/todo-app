@@ -46,6 +46,7 @@ export interface NextContribution {
 export interface GoalMovementView {
   id: string;
   description: string;
+  type: ExpenseType;
   savingsMovement: SavingsMovement;
   plannedAmount: number | null;
   amount: number | null;
@@ -591,6 +592,7 @@ export class SavingsGoalsService {
       .map((m) => ({
         id: m.id,
         description: m.description,
+        type: m.type,
         savingsMovement: m.savingsMovement!,
         plannedAmount: m.plannedAmount != null ? Number(m.plannedAmount) : null,
         amount: m.amount != null ? Number(m.amount) : null,
