@@ -23,6 +23,7 @@ const TYPE_LABELS: Record<ExpenseType, string> = {
   lujo: 'Lujo',
   ahorro: 'Ahorro',
   pago_deuda: 'Pago deuda',
+  trabajo: 'Trabajo',
 };
 
 const TYPE_COLORS: Record<ExpenseType, string> = {
@@ -30,6 +31,7 @@ const TYPE_COLORS: Record<ExpenseType, string> = {
   lujo: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300',
   ahorro: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300',
   pago_deuda: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+  trabajo: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300',
 };
 
 function pct(value: number, totalIncome: number): string {

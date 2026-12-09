@@ -211,6 +211,7 @@ export const ExpenseType = {
   LUJO: 'lujo',
   AHORRO: 'ahorro',
   PAGO_DEUDA: 'pago_deuda',
+  TRABAJO: 'trabajo',
 } as const;
 export type ExpenseType = (typeof ExpenseType)[keyof typeof ExpenseType];
 

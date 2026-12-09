@@ -32,7 +32,7 @@ puede representar un monto planeado, uno ya ejecutado, o ambos.
 | `plannedAmount` | number \| null | monto planeado en COP, opcional |
 | `amount` | number \| null | monto real ya ejecutado en COP, opcional |
 | `date` | date \| null | ISO 8601 (`YYYY-MM-DD`), fecha real de ejecución — siempre va junto con `amount` (ambos presentes o ambos ausentes) |
-| `type` | enum | `basico` · `lujo` · `ahorro` · `pago_deuda` |
+| `type` | enum | `basico` · `lujo` · `ahorro` · `pago_deuda` · `trabajo` |
 | `budgetId` | UUID \| null | presupuesto al que pertenece. Si se omite al crear y `date` cae en un mes con presupuesto existente, se asigna automáticamente; nunca se crea un presupuesto nuevo desde aquí |
 | `creditCardId` | UUID \| null | tarjeta de crédito asociada al gasto, si aplica |
 | `debtId` / `installmentNumber` | UUID \| null / number \| null | presentes cuando el gasto es una cuota de deuda materializada automáticamente por `create_debt` |
@@ -57,6 +57,7 @@ de las herramientas, no solo descritas):
 - `lujo` — gastos discrecionales
 - `ahorro` — transferencia a ahorro o inversión
 - `pago_deuda` — pago de obligaciones financieras
+- `trabajo` — gastos de la actividad profesional (suscripciones de software y servicios como Claude o Vercel, viajes y transporte de trabajo, equipos). Si hay duda entre `trabajo` y otro tipo, pregunta al usuario antes de asignarlo
 
 ---
 
@@ -304,9 +305,10 @@ Lee el documento e identifica todas las transacciones. Por cada una, extrae:
 | Tipo de transacción | `type` sugerido |
 |---------------------|-----------------|
 | Supermercados, mercado, servicios públicos, arriendo, salud, educación | `basico` |
-| Restaurantes, entretenimiento, ropa, viajes, suscripciones de ocio | `lujo` |
+| Restaurantes, entretenimiento, ropa, viajes personales o de ocio, suscripciones de ocio | `lujo` |
 | Transferencias a cuentas de ahorro, CDTs, inversiones | `ahorro` |
 | Pagos de cuota de crédito, abonos a tarjeta | `pago_deuda` |
+| Suscripciones de software/servicios de trabajo (Claude, Vercel), viajes y transporte de trabajo, equipos | `trabajo` (si hay duda con otro tipo, márcalo como duda en la vista previa del Paso 2 y pregunta antes de crear) |
 | Transacción ambigua o no identificable | `basico` (provisional, notificar al usuario) |
 
 **Paso 2 — Vista previa y confirmación**

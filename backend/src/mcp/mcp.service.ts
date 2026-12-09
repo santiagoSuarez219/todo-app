@@ -1088,8 +1088,10 @@ export class McpService {
               .optional()
               .describe('Monto planeado del presupuesto en COP.'),
             type: z
-              .enum(['basico', 'lujo', 'ahorro', 'pago_deuda'])
-              .describe('Expense type: basico, lujo, ahorro or pago_deuda'),
+              .enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'])
+              .describe(
+                'Expense type: basico, lujo, ahorro, pago_deuda or trabajo (gastos de la actividad profesional)',
+              ),
             budgetId: z
               .string()
               .uuid()
@@ -1146,7 +1148,9 @@ export class McpService {
               .optional()
               .describe('Requiere `amount` en la misma llamada si se envía.'),
             plannedAmount: z.number().positive().optional(),
-            type: z.enum(['basico', 'lujo', 'ahorro', 'pago_deuda']).optional(),
+            type: z
+              .enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'])
+              .optional(),
             budgetId: z
               .string()
               .uuid()

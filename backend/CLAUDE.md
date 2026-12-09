@@ -279,7 +279,8 @@ src/
     ├── 1786714977098-AddDebtScheduleAndBudgetItemLink.ts   spec-026: startMonth/startYear/paidOffAt, budget_items.debtId
     ├── 1786715738000-DropPaidInstallmentsFromDebts.ts      spec-026: columna reemplazada por cálculo derivado
     ├── 1787100000000-UnifyBudgetItemsIntoExpenses.ts       spec-035: fusiona budget_items en expenses, elimina la tabla
-    └── 1787100000001-AddModeToActivities.ts                spec-036: enum `activities_mode_enum` + columna `mode` nullable, sin backfill
+    ├── 1787100000001-AddModeToActivities.ts                spec-036: enum `activities_mode_enum` + columna `mode` nullable, sin backfill
+    └── 1787100000002-AddTrabajoToExpenseType.ts            spec-037: amplía `expenses_type_enum` con `trabajo`, sin backfill
 ```
 
 ### Entidades
@@ -338,7 +339,7 @@ src/
 | `amount` | `decimal(12,2)` | COP, **nullable** — monto real ejecutado |
 | `date` | `date` | **nullable** — fecha real de ejecución; siempre junto con `amount` |
 | `plannedAmount` | `decimal(12,2)` | nullable — monto planeado del presupuesto |
-| `type` | `enum` | `basico \| lujo \| ahorro \| pago_deuda` |
+| `type` | `enum` | `basico \| lujo \| ahorro \| pago_deuda \| trabajo` (`trabajo`: spec-037) |
 | `budget` | FK → `budgets` | nullable, `onDelete: CASCADE` — presupuesto al que pertenece (spec-035) |
 | `creditCard` | FK → `credit_cards` | nullable, `onDelete: SET NULL` |
 | `debt` | FK → `debts` | nullable, `onDelete: CASCADE` — cuota de deuda materializada (heredado de `BudgetItem`, spec-026) |
@@ -498,7 +499,7 @@ ActivityMode:         autonomous | cowork_async | cowork   (spec-036; null = sin
 Priority:             high | medium | low
 Energy:               high | medium | low
 RecurrenceFrequency:  daily | weekly | biweekly | monthly | yearly
-ExpenseType:          basico | lujo | ahorro | pago_deuda
+ExpenseType:          basico | lujo | ahorro | pago_deuda | trabajo   (trabajo: spec-037)
 IncomeType:           sueldo | freelance | intereses | dividendos | otro
 PurchasePriority:     alta | media | baja
 PurchaseStore:        amazon | temu | mercadolibre | otra

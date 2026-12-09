@@ -3,4 +3,5 @@ export enum ExpenseType {
   LUJO = 'lujo',
   AHORRO = 'ahorro',
   PAGO_DEUDA = 'pago_deuda',
+  TRABAJO = 'trabajo',
 }
