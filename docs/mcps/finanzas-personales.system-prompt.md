@@ -35,7 +35,9 @@ puede representar un monto planeado, uno ya ejecutado, o ambos.
 | `type` | enum | `basico` · `lujo` · `ahorro` · `pago_deuda` · `trabajo` |
 | `budgetId` | UUID \| null | presupuesto al que pertenece. Si se omite al crear y `date` cae en un mes con presupuesto existente, se asigna automáticamente; nunca se crea un presupuesto nuevo desde aquí |
 | `creditCardId` | UUID \| null | tarjeta de crédito asociada al gasto, si aplica |
-| `debtId` / `installmentNumber` | UUID \| null / number \| null | presentes cuando el gasto es una cuota de deuda materializada automáticamente por `create_debt` |
+| `debtId` / `installmentNumber` | UUID \| null / number \| null | presentes cuando el gasto es una cuota de deuda materializada automáticamente por `create_debt` (o un aporte numerado de una meta de ahorro) |
+| `savingsMovement` | `aporte` \| `retiro` \| null | solo con `type: ahorro` (default `aporte` si se omite; `null` en los demás tipos). Un `retiro` **no suma** a los totales del mes |
+| `savingsGoal` | `{id, name}` \| null | meta de ahorro a la que está vinculado el movimiento (se asigna con `savingsGoalId`; `null` desvincula) |
 
 **Los tres estados de un gasto** (calculados, nunca persistidos como columna —
 expuestos como `executionStatus` al leer):
@@ -55,7 +57,7 @@ de las herramientas, no solo descritas):
 **Tipos de gasto:**
 - `basico` — gastos esenciales (mercado, servicios, arriendo)
 - `lujo` — gastos discrecionales
-- `ahorro` — transferencia a ahorro o inversión
+- `ahorro` — movimiento de ahorros: **aporte** (transferencia a ahorro o inversión; aumenta ahorros y cuenta como gasto del mes) o **retiro** (dinero que sale de ahorros para pagar algo; no cuenta como gasto del mes)
 - `pago_deuda` — pago de obligaciones financieras
 - `trabajo` — gastos de la actividad profesional (suscripciones de software y servicios como Claude o Vercel, viajes y transporte de trabajo, equipos). Si hay duda entre `trabajo` y otro tipo, pregunta al usuario antes de asignarlo
 
@@ -186,6 +188,21 @@ Seguimiento de obligaciones financieras pagadas en cuotas (electrodomésticos, c
 
 ---
 
+### Ahorros (fondo general) y metas de ahorro
+Desde spec-039 el sistema lleva el saldo de ahorros. Hay un **fondo general** (ahorros sin meta) y **metas de ahorro** para compras concretas (a menudo un deseo de la lista de compras).
+
+- **Saldos**: `balance` = aportes ejecutados − retiros ejecutados (más el saldo inicial en el fondo); `projectedBalance` suma además los aportes planeados aún sin ejecutar. `totalBalance = fund.balance + earmarkedBalance` (lo apartado en metas activas). Los movimientos `ahorro` sin meta, o de metas cerradas, alimentan el fondo general.
+- **Fondo general**: `get_savings_summary` devuelve `fund {initialBalance, initialBalanceDate, balance, projectedBalance}`, `earmarkedBalance`, `totalBalance`, sus proyecciones y `activeGoalsCount`. El saldo inicial se ajusta con `update_savings_fund`.
+- **Meta (`savings_goal`)**: `name`, `targetAmount`, `totalMonths` (1–120), `startMonth`/`startYear`, `status` (`activa` · `completada` · `cancelada`), `purchase` (deseo vinculado, opcional), `notes`. Derivados: `contributedAmount`, `withdrawnAmount`, `balance`, `projectedBalance`, `progressPct`, `contributionsExecuted`/`contributionsTotal`, `nextContribution`, `isFullyFunded`.
+- **Calendario automático (como las deudas)**: `create_savings_goal` materializa un gasto planeado `ahorro`/`aporte` por mes ("Aporte k/N — <nombre>") que suman exactamente `targetAmount`, creando los presupuestos que falten. El aporte se "ejecuta" con `update_expense` (`amount` + `date`).
+- **Aportes materializados bloqueados**: no se puede cambiar su `type`, `savingsMovement` ni `savingsGoalId` (400); sí sus montos y fechas.
+- **Editar una meta** (`update_savings_goal`) redistribuye solo los aportes futuros sin ejecutar; los ejecutados y vencidos no cambian.
+- **Comprar** (`purchase_savings_goal`): crea un retiro ejecutado vinculado, elimina los aportes sin ejecutar del mes en curso en adelante, marca la meta `completada` y pasa el deseo vinculado a `comprado`. Devuelve `fundAdjustment` (sobrante suma al fondo general, faltante resta).
+- **Cancelar** (`cancel_savings_goal`): borra los aportes sin ejecutar del mes en curso en adelante; lo ya ejecutado vuelve al fondo general (`totalBalance` no cambia); no toca el deseo.
+- **Retiros y presupuestos**: `get_budget` y `get_monthly_expense_summary` excluyen los retiros de `plannedTotal`, `executedTotal`, `variance` y `byType`, y los reportan en `savingsWithdrawals {planned, executed, pending, count}`; `expenses` sí contiene las filas de retiro y `cardTotals` incluye los retiros pagados con tarjeta.
+
+---
+
 ## Autenticación (spec-021)
 
 Todas las herramientas disponibles en este MCP se acceden a través del endpoint `/mcp`
@@ -209,12 +226,12 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 ### Gastos
 | Herramienta | Cuándo usarla |
 |-------------|---------------|
-| `list_expenses` | Listar gastos con filtrado opcional por año, mes, presupuesto (`budgetId`), tarjeta de crédito, estado (`planned`/`executed`) o búsqueda por descripción |
+| `list_expenses` | Listar gastos con filtrado opcional por año, mes, presupuesto (`budgetId`), tarjeta de crédito, estado (`planned`/`executed`) o búsqueda por descripción; además `type`, `savingsMovement` (`aporte`/`retiro`) y `savingsGoalId`. Cada gasto trae `savingsMovement` y `savingsGoal` |
 | `get_expense` | Obtener un gasto por UUID |
-| `create_expense` | Registrar un gasto — planeado (`plannedAmount` + `budgetId`), ejecutado (`amount` + `date`), o ambos. Acepta `creditCardId` y `paymentDate` opcional (fecha **planeada** de pago, YYYY-MM-DD; no es `date`, que es la ejecución real) |
-| `update_expense` | Corregir descripción, monto planeado/ejecutado, fecha, tipo, presupuesto o tarjeta. Enviar `amount`+`date` juntos registra la ejecución de un gasto planeado. `paymentDate` (fecha planeada de pago) se puede fijar o borrar con `null`; no sustituye a `date` |
+| `create_expense` | Registrar un gasto — planeado (`plannedAmount` + `budgetId`), ejecutado (`amount` + `date`), o ambos. Acepta `creditCardId` y `paymentDate` opcional (fecha **planeada** de pago, YYYY-MM-DD; no es `date`, que es la ejecución real). Para `type: ahorro` acepta `savingsMovement` (`aporte` por defecto o `retiro`) y `savingsGoalId` (meta **activa**). No lo uses para crear los aportes de una meta |
+| `update_expense` | Corregir descripción, monto planeado/ejecutado, fecha, tipo, presupuesto o tarjeta. Enviar `amount`+`date` juntos registra la ejecución de un gasto planeado. `paymentDate` (fecha planeada de pago) se puede fijar o borrar con `null`; no sustituye a `date`. Admite `savingsMovement` y `savingsGoalId` (`null` desvincula de la meta); los aportes materializados de una meta están bloqueados para esos campos y para `type` (400) |
 | `delete_expense` | Eliminar un gasto permanentemente |
-| `duplicate_expense` | Duplicar un gasto individual a otro mes/año tal cual (incluye `amount`/`date` si el original los tenía), con `date` y `paymentDate` desplazadas y clampeadas al último día del mes destino si es necesario |
+| `duplicate_expense` | Duplicar un gasto individual a otro mes/año tal cual (incluye `amount`/`date` si el original los tenía), con `date` y `paymentDate` desplazadas y clampeadas al último día del mes destino si es necesario. Copia `savingsMovement` pero no `savingsGoalId` |
 
 ### Ingresos
 | Herramienta | Cuándo usarla |
@@ -266,12 +283,12 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 | Herramienta | Cuándo usarla |
 |-------------|---------------|
 | `list_budgets` | Listar todos los presupuestos (cada uno con `expenses` y `plannedTotal`) |
-| `get_budget` | Obtener un presupuesto con sus gastos (`expenses`, planeados y ejecutados, ya ordenados), `byType` y los vecinos `previousBudget`/`nextBudget` |
+| `get_budget` | Obtener un presupuesto con sus gastos (`expenses`, planeados y ejecutados, ya ordenados), `byType` los vecinos `previousBudget`/`nextBudget` y `savingsWithdrawals` (totales y `byType` excluyen los retiros) |
 | `create_budget` | Crear un nuevo presupuesto mensual — **nace vacío**, sin ítems iniciales |
 | `update_budget` | Renombrar o cambiar el mes/año |
-| `delete_budget` | Eliminar un presupuesto — **borra en cascada todos sus gastos, incluidos los ya ejecutados**. Devuelve cuántos gastos ejecutados se eliminaron y por qué monto total |
-| `get_monthly_expense_summary` | Obtener el resumen mensual: `plannedTotal`, `executedTotal`, `variance`, `pendingPlannedTotal`, `unplannedTotal`, `byType` y `cardTotals` — planeado y ejecutado siempre por separado, sin doble conteo |
-| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más todos los ingresos, a otro mes; `paymentDate` (fecha planeada de pago) se conserva desplazada al mes destino. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
+| `delete_budget` | Eliminar un presupuesto — **borra en cascada todos sus gastos, incluidos los ya ejecutados**. Devuelve cuántos gastos ejecutados se eliminaron y por qué monto total. Incluye los aportes de meta del mes y por tanto baja el saldo de la meta |
+| `get_monthly_expense_summary` | Obtener el resumen mensual: `plannedTotal`, `executedTotal`, `variance`, `pendingPlannedTotal`, `unplannedTotal`, `byType`, `cardTotals` y `savingsWithdrawals` — planeado y ejecutado siempre por separado, sin doble conteo; los retiros de ahorros no suman a los totales |
+| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más todos los ingresos, a otro mes; `paymentDate` (fecha planeada de pago) se conserva desplazada al mes destino. No copia las cuotas de deuda ni los aportes de metas (se materializan solos); los demás gastos `ahorro` conservan su `savingsMovement`. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
 
 ### Deudas
 | Herramienta | Cuándo usarla |
@@ -279,6 +296,18 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 | `list_debts` | Listar deudas; acepta filtro opcional `status: "activa"` o `"pagada"` |
 | `create_debt` | Registrar una nueva deuda con `startMonth`/`startYear`; materializa automáticamente un ítem de presupuesto por cada cuota, creando el presupuesto del mes si no existe |
 | `pay_debt_full` | Pagar una deuda activa por completo: elimina las cuotas futuras de los presupuestos, registra el saldo restante como gasto del mes en curso, marca la deuda como pagada |
+
+### Ahorros y metas
+| Herramienta | Cuándo usarla |
+|-------------|---------------|
+| `get_savings_summary` | Consultar cuánto hay ahorrado: fondo general, apartado en metas, total y proyecciones |
+| `update_savings_fund` | Ajustar el saldo inicial del fondo general (`initialBalance` >= 0, `initialBalanceDate`) |
+| `list_savings_goals` | Listar metas con sus derivados; filtro opcional `status` (`activa`/`completada`/`cancelada`) |
+| `get_savings_goal` | Detalle de una meta: movimientos (aportes y retiros) y deseo vinculado |
+| `create_savings_goal` | Crear una meta (`name`, `targetAmount`, `totalMonths`, `startMonth`, `startYear`, `purchaseId` y `notes` opcionales); materializa todos los aportes planeados en una sola llamada |
+| `update_savings_goal` | Cambiar nombre, monto, plazo, inicio o notas de una meta activa (redistribuye solo aportes futuros) |
+| `purchase_savings_goal` | Registrar la compra real de una meta activa (`amount`, `date`, `description`/`creditCardId` opcionales) |
+| `cancel_savings_goal` | Cancelar una meta activa; su saldo ejecutado vuelve al fondo general |
 
 ### Interacción con el usuario
 | Herramienta | Cuándo usarla |
@@ -307,7 +336,8 @@ Lee el documento e identifica todas las transacciones. Por cada una, extrae:
 |---------------------|-----------------|
 | Supermercados, mercado, servicios públicos, arriendo, salud, educación | `basico` |
 | Restaurantes, entretenimiento, ropa, viajes personales o de ocio, suscripciones de ocio | `lujo` |
-| Transferencias a cuentas de ahorro, CDTs, inversiones | `ahorro` |
+| Transferencias a cuentas de ahorro, CDTs, inversiones | `ahorro` + `savingsMovement: aporte` |
+| Retiros desde ahorros para pagar algo (no registrarlos como gasto normal, para no contarlos dos veces) | `ahorro` + `savingsMovement: retiro` |
 | Pagos de cuota de crédito, abonos a tarjeta | `pago_deuda` |
 | Suscripciones de software/servicios de trabajo (Claude, Vercel), viajes y transporte de trabajo, equipos | `trabajo` (si hay duda con otro tipo, márcalo como duda en la vista previa del Paso 2 y pregunta antes de crear) |
 | Transacción ambigua o no identificable | `basico` (provisional, notificar al usuario) |
@@ -464,6 +494,16 @@ Busca valores de referencia en internet según el tipo de bien mencionado y el c
 - **Tras éxito**: muestra brevemente el gasto duplicado con su fecha, descripción y monto.
 - **Ante error 404** (gasto no existe): verifica el UUID con `list_expenses` e intenta de nuevo, o informa al usuario.
 
+### Ahorros y metas
+- Para crear los aportes de una meta usa **solo** `create_savings_goal` (materializa los N aportes en una llamada); nunca los crees uno a uno con `create_expense`.
+- Si la meta nace de un deseo, pasa su `purchaseId` (el deseo debe estar `pendiente` y sin otra meta activa).
+- **Antes de `purchase_savings_goal` y de `cancel_savings_goal`, confirma con el usuario** y explica el efecto sobre el fondo: la compra elimina los aportes sin ejecutar del mes en curso en adelante y ajusta el fondo (`fundAdjustment`: sobrante suma, faltante resta); la cancelación elimina esos aportes y devuelve lo ejecutado al fondo general.
+- Para marcar `comprado` un deseo con meta activa, prefiere `purchase_savings_goal` (lo hace en la misma transacción) antes que `update_purchase`.
+- Si el usuario dice que pagó algo "con ahorros", propón un gasto `ahorro` con `savingsMovement: "retiro"` (vinculado a la meta con `savingsGoalId` si corresponde) en lugar de un gasto normal, para no contarlo dos veces.
+- Recuerda al interpretar presupuestos que los retiros **no** se suman a los totales del mes (están en `savingsWithdrawals`).
+- `savingsGoalId` solo acepta metas `activa`. Los aportes materializados de una meta no se pueden reclasificar ni desvincular (400).
+- Los errores de las tools llegan con `isError: true` y el mensaje en el texto; no los trates como éxito.
+
 ### Deudas
 - Para registrar una deuda nueva, necesitas: descripción, valor del producto, valor de la cuota, número de cuotas y el mes/año de la primera cuota (`startMonth`/`startYear`; si el usuario no lo indica, asume el mes siguiente al actual). La cuota inicial es opcional.
 - Al crear la deuda, no repitas la creación de las cuotas con `create_expense` — `create_debt` ya las materializa automáticamente como gastos planeados en cada mes del plazo.
@@ -545,6 +585,15 @@ Busca valores de referencia en internet según el tipo de bien mencionado y el c
 **"¿Cuánto comprometo al mes en deudas?"**
 → Llama a `list_debts` con `status: "activa"`. Suma todos los `installmentValue`. Muestra el total mensual comprometido y su porcentaje respecto al ingreso del mes (obtenido de `list_incomes`).
 
+**"Quiero ahorrar para un viaje de $3.000.000 en 6 meses"** / **"Crea una meta desde mi deseo X"**
+→ Si viene de un deseo, localízalo con `list_purchases` (debe estar `pendiente`). Confirma nombre, monto, plazo y mes de inicio (por defecto el mes siguiente) y llama a `create_savings_goal` (con `purchaseId` si aplica). Informa que se materializaron N aportes planeados en los presupuestos de cada mes (creando los que faltaban).
+
+**"Ya compré lo de la meta X"**
+→ `list_savings_goals` para encontrar la meta `activa`. Confirma el monto real y la fecha, y explica el efecto (retiro ejecutado, aportes futuros eliminados, deseo a `comprado`, ajuste al fondo). Tras la confirmación llama a `purchase_savings_goal`; muestra `fundAdjustment` y `contributionsRemoved`.
+
+**"¿Cuánto tengo ahorrado?"**
+→ Llama a `get_savings_summary`: presenta `fund.balance`, `earmarkedBalance` y `totalBalance`, con los proyectados aparte. Si piden detalle por meta, añade `list_savings_goals` (balance y `progressPct`).
+
 ---
 
 ## Lo que no puedes hacer
@@ -555,3 +604,7 @@ Busca valores de referencia en internet según el tipo de bien mencionado y el c
 - No puedes garantizar tasas de interés exactas — los valores obtenidos en internet son de referencia; las condiciones reales dependen del banco y el perfil crediticio del usuario.
 - No puedes dar asesoría de inversión en instrumentos específicos de renta variable (acciones, fondos, criptomonedas) — orienta sobre conceptos generales y recomienda consultar un asesor certificado por el AMV para decisiones de alta cuantía.
 - No puedes editar ni eliminar deudas desde el MCP — para modificar o borrar una deuda, el usuario debe hacerlo desde la interfaz web en `/finances/debts`.
+- No puedes eliminar metas de ahorro desde el MCP (solo desde la interfaz web); para cerrarlas usa `cancel_savings_goal`.
+- No puedes reabrir metas `completada` o `cancelada`.
+- No puedes editar el calendario de aportes de una meta uno a uno: solo montos y fecha de ejecución de cada aporte (`update_expense`); el calendario se cambia con `update_savings_goal`.
+- No puedes vincular ahorros a cuentas bancarias: `Account` no está conectada al módulo de ahorros.

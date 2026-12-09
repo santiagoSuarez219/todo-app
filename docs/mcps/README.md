@@ -8,7 +8,7 @@ herramientas expuestas.
 
 | MCP | Propósito | Estado | System prompt |
 |-----|-----------|--------|----------------|
-| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, CDTs, presupuestos, deudas) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
+| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, CDTs, presupuestos, deudas, ahorros y metas de ahorro) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
 
 > Ambos system prompts consumen el **mismo** servidor MCP (`todo-api`, definido
 > en `backend/src/mcp/mcp.service.ts`) pero cada uno cubre un subconjunto de
@@ -23,6 +23,19 @@ herramientas expuestas.
 > (`{id, name, month, year}` o `null`). `duplicate_budget` y `duplicate_expense`
 > desplazan `paymentDate` al mes destino (día recortado). Sin tools nuevas.
 
+> **spec-039:** ahorros y metas de ahorro. 8 tools nuevas (`get_savings_summary`,
+> `update_savings_fund`, `list_savings_goals`, `get_savings_goal`,
+> `create_savings_goal`, `update_savings_goal`, `purchase_savings_goal`,
+> `cancel_savings_goal`; **no** existe `delete_savings_goal`, el borrado de metas
+> es solo UI/REST) y 9 modificadas: `create_expense`/`update_expense` aceptan
+> `savingsMovement` (`aporte | retiro`) y `savingsGoalId`; `list_expenses` filtra
+> por `type`, `savingsMovement` y `savingsGoalId`; `get_budget` y
+> `get_monthly_expense_summary` **excluyen los retiros** de sus totales y `byType`
+> y devuelven `savingsWithdrawals {planned, executed, pending, count}`;
+> `duplicate_budget`, `duplicate_expense`, `delete_budget` y `get_expense`
+> cambian de semántica/descripción. Además, los errores de servicio (400/404/409)
+> ahora llegan como resultado de tool con `isError: true`.
+
 ## Referencias de capacidades
 
 Además de los system prompts (que instruyen al agente), esta carpeta tiene
@@ -32,9 +45,9 @@ parámetros y con qué límites. Útiles para revisar el contrato sin leer
 
 | Documento | Cubre |
 |---|---|
-| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 42 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, tarjetas, cuentas, CDTs, lista de deseos), con parámetros exactos, límites conocidos y trampas |
+| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 50 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, ahorros y metas, tarjetas, cuentas, CDTs, lista de deseos), con parámetros exactos, límites conocidos y trampas |
 
-De las 69 herramientas del servidor, 42 son financieras y 27 de
+De las 77 herramientas del servidor, 50 son financieras y 27 de
 proyectos/actividades.
 
 ## Autenticación (spec-021)

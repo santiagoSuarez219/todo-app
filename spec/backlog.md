@@ -370,3 +370,17 @@
   de la primera página y fallan (44/46 al correr `e2e-035` contra Neon, 2026-12-09).
   Sin confirmar contra una base limpia; si el diagnóstico es correcto, pasar
   `limit=100` en esas consultas.
+
+## spec-039 — Ahorros y metas (fuera de alcance)
+
+- `sync-contributions` idempotente para metas (equivalente a
+  `sync-budget-items` de deudas): recrear aportes futuros borrados a mano.
+- Reabrir metas completadas o canceladas.
+- Aportes extraordinarios con regeneración automática del calendario.
+- Completar una meta automáticamente al alcanzar el objetivo (hoy sigue
+  `activa` hasta registrar la compra o cancelarla).
+- Vincular el ahorro a una `Account` real.
+- Varios bolsillos libres además del fondo general.
+- Exponer `delete_savings_goal` en el MCP (hoy solo REST/UI, como `delete_debt`).
+- Corregir en el `CLAUDE.md` raíz la plantilla del nombre e2e
+  (`e2e-NNN-slug.spec.ts`): Jest solo ejecuta `*.e2e-spec.ts`.
