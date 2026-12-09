@@ -312,15 +312,17 @@ export class SavingsGoalsService {
 
     if (removable.length) await manager.remove(removable);
 
-    const maxKept = kept.reduce(
-      (max, c) => Math.max(max, c.installmentNumber ?? 0),
-      0,
-    );
+    // Se usan los números libres más bajos: así un aporte adelantado que se
+    // conserva no empuja a los demás fuera de "k/N".
+    const used = new Set(kept.map((c) => c.installmentNumber));
+    let nextNumber = 1;
     for (let i = 0; i < futureEntries.length; i++) {
+      while (used.has(nextNumber)) nextNumber++;
+      used.add(nextNumber);
       await this.createContribution(
         manager,
         goal,
-        maxKept + 1 + i,
+        nextNumber,
         futureEntries[i].year,
         futureEntries[i].month,
         amounts[i],

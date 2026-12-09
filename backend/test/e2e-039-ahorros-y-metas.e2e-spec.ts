@@ -1046,6 +1046,30 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
       );
     });
 
+    it('conserva un aporte futuro ya ejecutado y lo cuenta como comprometido', async () => {
+      const res = await createGoal({
+        name: '[E2E-039] AC9 adelantado',
+        targetAmount: 900000,
+        totalMonths: 3,
+        startMonth: curMonth,
+        startYear: curYear,
+      });
+      const goalId = res.body.data.id;
+      const before = await contributionsOf(goalId);
+      await executeContribution(before[2].id, 300000).expect(200);
+
+      await patch(`/api/v1/finances/savings/goals/${goalId}`, {
+        targetAmount: 1200000,
+      }).expect(200);
+
+      const after = await contributionsOf(goalId);
+      await trackGoalMovements(goalId);
+      expect(after.map((c) => c.installmentNumber)).toEqual([1, 2, 3]);
+      expect(after[2].id).toBe(before[2].id);
+      expect(num(after[2].amount)).toBe(300000);
+      expect(num(after[1].plannedAmount)).toBe(600000);
+    });
+
     it('responde 400 si no quedan meses futuros', async () => {
       // Mes anterior y mes en curso: ningún mes futuro.
       const prev = shiftMonth(curYear, curMonth, -1);

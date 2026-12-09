@@ -320,7 +320,7 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 - [x] `spec/backlog.md`: lo que queda fuera del alcance.
 
 ### Fase 8 — Pruebas y revisión
-- [x] Ensayar la migración en una rama de Neon (`spec-039-rehearsal`, Postgres 18, 2026-12-09): migración aplicada sin errores y `migration:generate` solo detecta diferencias de nombre de FK (las mismas que ya tienen las FK anteriores). Backfill: la rama de producción no tenía gastos `ahorro` que reclasificar o no se contó; verificar conteo si se ensaya de nuevo.
+- [x] Ensayar la migración en una rama de Neon (Postgres 18, 2026-12-09): 4 gastos `ahorro` antes y después, los 4 `aporte`, con las mismas sumas ejecutada (1.855.676) y planeada (4.755.676). `migration:generate` solo detecta diferencias de nombre de FK (como en las FK anteriores). Las ramas de ensayo se borraron.
 - [ ] Ronda manual de `test-039` (la ejecuta el usuario).
 - [ ] `@tester`: `npm run test` y los e2e `039`, más la regresión de `026`, `035`, `037` y `038`.
 - [ ] `@reviewer`.
