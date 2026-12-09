@@ -1104,6 +1104,12 @@ export class McpService {
               .uuid()
               .optional()
               .describe('Tarjeta de crédito asociada al gasto.'),
+            paymentDate: z
+              .string()
+              .optional()
+              .describe(
+                'Fecha PLANEADA de pago (YYYY-MM-DD), opcional e independiente de `date` (fecha real de ejecución). Sirve para ordenar el plan del presupuesto.',
+              ),
           })
           .strict()
           .refine(
@@ -1160,6 +1166,13 @@ export class McpService {
                 'Un budgetId explícito manda sobre la fecha una vez asignado. Enviar null para desvincular.',
               ),
             creditCardId: z.string().uuid().optional(),
+            paymentDate: z
+              .string()
+              .nullable()
+              .optional()
+              .describe(
+                'Fecha PLANEADA de pago (YYYY-MM-DD), distinta de `date` (ejecución real). Enviar null para borrarla.',
+              ),
           })
           .strict()
           .refine(
@@ -1195,7 +1208,7 @@ export class McpService {
 
     server.tool(
       'duplicate_expense',
-      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date shifted to the destination month (day clamped to last day if necessary). Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
+      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date and paymentDate (if present) shifted to the destination month (day clamped to last day if necessary). Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
       {
         expenseId: z.string().uuid().describe('Source expense UUID'),
         month: z
@@ -1748,7 +1761,7 @@ export class McpService {
 
     server.tool(
       'get_budget',
-      'Get a single budget by UUID, including its expenses (each with planned/executed amount), totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
+      'Get a single budget by UUID, including its expenses (each with planned/executed amount and optional paymentDate = planned payment date, distinct from date = real execution), ordered as: first those with no effective date (planned expenses without paymentDate) by createdAt, then by paymentDate ?? date ascending, ties with planned before executed. Also returns previousBudget/nextBudget ({id,name,month,year} or null) for chronological navigation, totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
       { id: z.string().uuid().describe('Budget UUID') },
       async ({ id }) => {
         try {
@@ -1830,7 +1843,7 @@ export class McpService {
 
     server.tool(
       'duplicate_budget',
-      'Duplicate a budget to another month/year, copying only the plan: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed. Incomes are copied as-is with dates shifted. Debt installment expenses are never duplicated here — they materialize on their own from the debt. Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
+      'Duplicate a budget to another month/year, copying only the plan: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted. Debt installment expenses are never duplicated here — they materialize on their own from the debt. Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
       {
         sourceBudgetId: z
           .string()

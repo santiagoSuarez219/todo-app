@@ -266,6 +266,8 @@ export interface Expense {
   description: string;
   amount: number | null;
   date: string | null;
+  /** spec-038: fecha planeada de pago (distinta de `date`, la ejecución real). */
+  paymentDate?: string | null;
   plannedAmount: number | null;
   type: ExpenseType;
   budget: { id: string; name: string; month: number; year: number } | null;
@@ -395,13 +397,16 @@ export interface CreateExpenseDto {
   description: string;
   amount?: number;
   date?: string;
+  paymentDate?: string;
   plannedAmount?: number;
   type: ExpenseType;
   budgetId?: string;
   creditCardId?: string | null;
 }
 
-export type UpdateExpenseDto = Partial<Omit<CreateExpenseDto, 'budgetId'>> & {
+export type UpdateExpenseDto = Partial<Omit<CreateExpenseDto, 'budgetId' | 'paymentDate'>> & {
+  /** spec-038: `null` explícito borra la fecha de pago. */
+  paymentDate?: string | null;
   /** `null` explícito desvincula el gasto de su presupuesto. */
   budgetId?: string | null;
 };
@@ -428,7 +433,17 @@ export interface TypeBreakdown {
   executedPct: number;
 }
 
+// spec-038: presupuesto vecino para la navegación anterior/siguiente.
+export interface BudgetNeighbor {
+  id: string;
+  name: string;
+  month: number;
+  year: number;
+}
+
 export interface Budget {
+  previousBudget?: BudgetNeighbor | null;
+  nextBudget?: BudgetNeighbor | null;
   id: string;
   name: string;
   month: number;

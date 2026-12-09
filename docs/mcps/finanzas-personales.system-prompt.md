@@ -146,7 +146,8 @@ separada de ítems.
 | `month` | number | 1–12 |
 | `year` | number | ej. `2026` |
 | `totalIncome` | number | ingresos totales del mes (calculado) |
-| `expenses` | array | los `Expense` (planeados y/o ejecutados) que pertenecen a este presupuesto |
+| `expenses` | array | los `Expense` (planeados y/o ejecutados) de este presupuesto, **ya ordenados**: primero los sin fecha efectiva (planeados sin `paymentDate`) por `createdAt`; luego por `paymentDate ?? date` ascendente, y en empate el planeado antes que el ejecutado |
+| `previousBudget` / `nextBudget` | objeto \| null | presupuestos vecinos cronológicos `{id, name, month, year}`; `null` si no existe. Útil para navegar entre meses |
 | `plannedTotal` | number | suma de `plannedAmount` de sus gastos |
 | `executedTotal` | number | suma de `amount` de sus gastos |
 | `variance` | number | `plannedTotal − executedTotal` |
@@ -210,10 +211,10 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 |-------------|---------------|
 | `list_expenses` | Listar gastos con filtrado opcional por año, mes, presupuesto (`budgetId`), tarjeta de crédito, estado (`planned`/`executed`) o búsqueda por descripción |
 | `get_expense` | Obtener un gasto por UUID |
-| `create_expense` | Registrar un gasto — planeado (`plannedAmount` + `budgetId`), ejecutado (`amount` + `date`), o ambos. Acepta `creditCardId` |
-| `update_expense` | Corregir descripción, monto planeado/ejecutado, fecha, tipo, presupuesto o tarjeta. Enviar `amount`+`date` juntos registra la ejecución de un gasto planeado |
+| `create_expense` | Registrar un gasto — planeado (`plannedAmount` + `budgetId`), ejecutado (`amount` + `date`), o ambos. Acepta `creditCardId` y `paymentDate` opcional (fecha **planeada** de pago, YYYY-MM-DD; no es `date`, que es la ejecución real) |
+| `update_expense` | Corregir descripción, monto planeado/ejecutado, fecha, tipo, presupuesto o tarjeta. Enviar `amount`+`date` juntos registra la ejecución de un gasto planeado. `paymentDate` (fecha planeada de pago) se puede fijar o borrar con `null`; no sustituye a `date` |
 | `delete_expense` | Eliminar un gasto permanentemente |
-| `duplicate_expense` | Duplicar un gasto individual a otro mes/año tal cual (incluye `amount`/`date` si el original los tenía), con la fecha desplazada y clampeada al último día del mes destino si es necesario |
+| `duplicate_expense` | Duplicar un gasto individual a otro mes/año tal cual (incluye `amount`/`date` si el original los tenía), con `date` y `paymentDate` desplazadas y clampeadas al último día del mes destino si es necesario |
 
 ### Ingresos
 | Herramienta | Cuándo usarla |
@@ -265,12 +266,12 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 | Herramienta | Cuándo usarla |
 |-------------|---------------|
 | `list_budgets` | Listar todos los presupuestos (cada uno con `expenses` y `plannedTotal`) |
-| `get_budget` | Obtener un presupuesto con sus gastos (`expenses`, planeados y ejecutados) y `byType` |
+| `get_budget` | Obtener un presupuesto con sus gastos (`expenses`, planeados y ejecutados, ya ordenados), `byType` y los vecinos `previousBudget`/`nextBudget` |
 | `create_budget` | Crear un nuevo presupuesto mensual — **nace vacío**, sin ítems iniciales |
 | `update_budget` | Renombrar o cambiar el mes/año |
 | `delete_budget` | Eliminar un presupuesto — **borra en cascada todos sus gastos, incluidos los ya ejecutados**. Devuelve cuántos gastos ejecutados se eliminaron y por qué monto total |
 | `get_monthly_expense_summary` | Obtener el resumen mensual: `plannedTotal`, `executedTotal`, `variance`, `pendingPlannedTotal`, `unplannedTotal`, `byType` y `cardTotals` — planeado y ejecutado siempre por separado, sin doble conteo |
-| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más todos los ingresos, a otro mes. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
+| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más todos los ingresos, a otro mes; `paymentDate` (fecha planeada de pago) se conserva desplazada al mes destino. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
 
 ### Deudas
 | Herramienta | Cuándo usarla |
@@ -458,7 +459,7 @@ Busca valores de referencia en internet según el tipo de bien mencionado y el c
   - **Descripción del gasto** a copiar
   - **Mes y año origen** (derivado de la fecha del gasto, si la tenía)
   - **Mes y año destino** (a dónde se copiará)
-  - **Qué se copia**: el gasto tal cual, incluidos `amount` y `date` si el original los tenía — a diferencia de `duplicate_budget`, aquí **sí** se copia la ejecución. El día se conserva del gasto original, clampeado al último día del mes destino si es necesario (ej. gasto del 31 de enero → día 28 en febrero).
+  - **Qué se copia**: el gasto tal cual, incluidos `amount` y `date` si el original los tenía — a diferencia de `duplicate_budget`, aquí **sí** se copia la ejecución. El día se conserva del gasto original, clampeado al último día del mes destino si es necesario (ej. gasto del 31 de enero → día 28 en febrero). `paymentDate`, si existe, se desplaza igual.
   - Ejemplo: "Voy a duplicar el gasto 'Suscripción Netflix' del 15 de junio 2026 al 15 de julio 2026, con su monto ya ejecutado. ¿Procedo?"
 - **Tras éxito**: muestra brevemente el gasto duplicado con su fecha, descripción y monto.
 - **Ante error 404** (gasto no existe): verifica el UUID con `list_expenses` e intenta de nuevo, o informa al usuario.

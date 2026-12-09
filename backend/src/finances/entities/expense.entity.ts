@@ -48,6 +48,11 @@ export class Expense {
   @Column({ type: 'date', nullable: true })
   date: string | null;
 
+  // spec-038: fecha en la que se PLANEA pagar el gasto. Independiente de
+  // `date` (ejecución real) y fuera de los CHECK: puede existir sin amount.
+  @Column({ type: 'date', nullable: true })
+  paymentDate: string | null;
+
   // Monto planeado del presupuesto. Nullable: un gasto ejecutado sin plan
   // previo no lo tiene.
   @Column({ type: 'decimal', precision: 12, scale: 2, nullable: true })

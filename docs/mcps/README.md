@@ -15,6 +15,14 @@ herramientas expuestas.
 > herramientas y un rol distinto: uno de productividad/calendario, otro de
 > finanzas personales.
 
+> **spec-038:** `create_expense`/`update_expense` aceptan `paymentDate` (fecha
+> **planeada** de pago, YYYY-MM-DD; `null` en `update_expense` la borra), distinta
+> de `date` (ejecución real). `get_budget` devuelve los `expenses` ordenados
+> (sin fecha efectiva primero, por `createdAt`; luego por `paymentDate ?? date`
+> asc, planeado antes que ejecutado en empates) y `previousBudget`/`nextBudget`
+> (`{id, name, month, year}` o `null`). `duplicate_budget` y `duplicate_expense`
+> desplazan `paymentDate` al mes destino (día recortado). Sin tools nuevas.
+
 ## Referencias de capacidades
 
 Además de los system prompts (que instruyen al agente), esta carpeta tiene

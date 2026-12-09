@@ -1,4 +1,4 @@
-# spec-038 — [NOT STARTED] Navegación entre presupuestos y orden de gastos por fecha de pago
+# spec-038 — [TESTING] Navegación entre presupuestos y orden de gastos por fecha de pago
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
 
@@ -157,41 +157,41 @@ Ejemplo (presupuesto de enero):
 - [x] `backend/src/finances/budget-expense-order.util.spec.ts` (unit de la regla de orden).
 
 ### Fase 2 — Esquema y DTOs (backend)
-- [ ] Migración `1787100000003-AddPaymentDateToExpenses.ts` y correrla en local.
-- [ ] `expense.entity.ts`: columna `paymentDate` con comentario (fecha planeada de pago, independiente de `date`).
-- [ ] `create-expense.dto.ts`: `paymentDate?` con `@IsOptional() @IsDateString() @ApiPropertyOptional`.
-- [ ] `update-expense.dto.ts`: omitir `paymentDate` del `PartialType` y redeclararlo `string | null`.
-- [ ] Verificar que `create`/`update` de `ExpensesService` lo persisten sin lógica extra y que `assertConsistent` no cambia.
+- [x] Migración `1787100000003-AddPaymentDateToExpenses.ts` creada. *(correrla en local: pendiente, sin BD)*
+- [x] `expense.entity.ts`: columna `paymentDate` con comentario (fecha planeada de pago, independiente de `date`).
+- [x] `create-expense.dto.ts`: `paymentDate?` con `@IsOptional() @IsDateString() @ApiPropertyOptional`.
+- [x] `update-expense.dto.ts`: omitir `paymentDate` del `PartialType` y redeclararlo `string | null`.
+- [x] Verificar que `create`/`update` de `ExpensesService` lo persisten sin lógica extra y que `assertConsistent` no cambia.
 
 ### Fase 3 — Orden y vecinos (backend)
-- [ ] `budget-expense-order.util.ts` con `sortBudgetExpenses()` (pone en verde el unit test).
-- [ ] `budgets.service.ts`: `BudgetNeighbor`, `BudgetDetail` ampliado, `findNeighbors()`; `findOne()` aplica `withExecutionStatus` → `sortBudgetExpenses` → vecinos.
-- [ ] `budgets.service.ts → duplicate()`: copia `paymentDate` desplazado; el `BudgetDetail` devuelto incluye vecinos del presupuesto destino.
-- [ ] `expenses.service.ts → duplicate()`: copia `paymentDate` desplazado.
-- [ ] Swagger: documentar `previousBudget`/`nextBudget` y `paymentDate`.
+- [x] `budget-expense-order.util.ts` con `sortBudgetExpenses()` (pone en verde el unit test).
+- [x] `budgets.service.ts`: `BudgetNeighbor`, `BudgetDetail` ampliado, `findNeighbors()`; `findOne()` aplica `withExecutionStatus` → `sortBudgetExpenses` → vecinos.
+- [x] `budgets.service.ts → duplicate()`: copia `paymentDate` desplazado; el `BudgetDetail` devuelto incluye vecinos del presupuesto destino.
+- [x] `expenses.service.ts → duplicate()`: copia `paymentDate` desplazado.
+- [x] Swagger: documentar `previousBudget`/`nextBudget` y `paymentDate`.
 
 ### Fase 4 — MCP: actualizar `todo-api`
-- [ ] `create_expense` / `update_expense` aceptan `paymentDate` (mismos campos que el DTO real).
-- [ ] Descripciones de `get_budget`, `duplicate_budget`, `duplicate_expense`.
-- [ ] Actualizar entrada en `docs/mcps/README.md`.
-- [ ] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
-- [ ] Verificar que el MCP responde correctamente (casos MCP del e2e en verde).
+- [x] `create_expense` / `update_expense` aceptan `paymentDate` (mismos campos que el DTO real).
+- [x] Descripciones de `get_budget`, `duplicate_budget`, `duplicate_expense`.
+- [x] Actualizar entrada en `docs/mcps/README.md`.
+- [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
+- [ ] Verificar que el MCP responde correctamente (casos MCP del e2e en verde). *(pendiente: sin BD local)*
 
 ### Fase 5 — Frontend
-- [ ] Leer `frontend/DESIGN.md` y las skills `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `accessibility`.
-- [ ] `types/index.ts`: tipos nuevos/ampliados.
-- [ ] `PlannedExpenseForm.tsx`: campo "Fecha de pago" opcional.
-- [ ] `BudgetDetailView.tsx`:
-  - [ ] Botones anterior/siguiente en el header (`aria-label` con mes y año destino, `disabled` si el vecino es `null` o hay una fila en edición).
-  - [ ] Reset del estado local (edición, modales, `duplicateSuccess`) al cambiar de `id` (`key={id}`), incluido `PlannedExpenseForm`.
-  - [ ] Columna "Fecha de pago" (lectura + edición inline); "Fecha" → "Fecha ejecución"; ajustar `colSpan` del `tfoot`.
-  - [ ] `EditState.paymentDate`; `saveEditing` envía `null` si se vació un valor existente.
-  - [ ] Resaltado ≈1,5 s de la fila recién guardada (D5), legible en claro y oscuro.
-- [ ] `npm run lint` y `npm run build` en `frontend/`.
+- [x] Leer `frontend/DESIGN.md` y las skills `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `accessibility`.
+- [x] `types/index.ts`: tipos nuevos/ampliados.
+- [x] `PlannedExpenseForm.tsx`: campo "Fecha de pago" opcional.
+- [x] `BudgetDetailView.tsx`:
+  - [x] Botones anterior/siguiente en el header (`aria-label` con mes y año destino, `disabled` si el vecino es `null` o hay una fila en edición).
+  - [x] Reset del estado local (edición, modales, `duplicateSuccess`) al cambiar de `id` (`key={id}`), incluido `PlannedExpenseForm`.
+  - [x] Columna "Fecha de pago" (lectura + edición inline); "Fecha" → "Fecha ejecución"; ajustar `colSpan` del `tfoot`.
+  - [x] `EditState.paymentDate`; `saveEditing` envía `null` si se vació un valor existente.
+  - [x] Resaltado ≈1,5 s de la fila recién guardada (D5), legible en claro y oscuro.
+- [x] `npm run build` en `frontend/` OK; `npm run lint` sin errores nuevos (4 preexistentes en Login, ExpensesView, auth.service).
 
 ### Fase 6 — Documentación
-- [ ] `backend/CLAUDE.md` y `frontend/CLAUDE.md` (ver "Impacto en el sistema").
-- [ ] `spec/backlog.md`: `paymentDate` en `ExpenseForm`/`ExpensesView` como mejora diferida.
+- [x] `backend/CLAUDE.md` y `frontend/CLAUDE.md` (ver "Impacto en el sistema").
+- [x] `spec/backlog.md`: `paymentDate` en `ExpenseForm`/`ExpensesView` como mejora diferida.
 
 ### Fase 7 — Pruebas y revisión
 - [ ] `@tester`: `npm run test` y `npm run test:e2e` en verde.
@@ -231,5 +231,5 @@ Ejemplo (presupuesto de enero):
 
 ## Aprobación de implementación
 > Claude no escribe código de implementación hasta que esta sección esté marcada.
-- [ ] Paquete (spec + pruebas) aprobado por el usuario
-- **Fecha de aprobación:** {{fecha}}
+- [x] Paquete (spec + pruebas) aprobado por el usuario
+- **Fecha de aprobación:** 2026-12-09

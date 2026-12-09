@@ -19,6 +19,8 @@ const schema = z.object({
   description: z.string().min(1, 'La descripción es requerida').max(255),
   plannedAmount: z.coerce.number().positive('Debe ser mayor a 0'),
   type: z.enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'] as const),
+  // spec-038: opcional; '' nunca se envía (se convierte a undefined).
+  paymentDate: z.string().optional(),
 });
 
 type FormValues = z.output<typeof schema>;
@@ -35,11 +37,16 @@ interface Props {
 export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Props) {
   const { register, handleSubmit, reset, formState: { errors } } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { description: '', plannedAmount: undefined, type: 'basico' },
+    defaultValues: { description: '', plannedAmount: undefined, type: 'basico', paymentDate: '' },
   });
 
   async function handleAdd(values: FormValues) {
-    await onSubmit({ ...values, budgetId, type: values.type });
+    await onSubmit({
+      ...values,
+      paymentDate: values.paymentDate || undefined,
+      budgetId,
+      type: values.type,
+    });
     reset();
   }
 
@@ -77,6 +84,15 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
         {errors.type && (
           <p className="text-red-500 dark:text-red-400 text-xs mt-1">{errors.type.message}</p>
         )}
+      </div>
+      <div className="w-40 shrink-0">
+        <input
+          type="date"
+          {...register('paymentDate')}
+          aria-label="Fecha de pago (opcional)"
+          title="Fecha de pago (opcional)"
+          className={`${inputCls} w-full`}
+        />
       </div>
       <button
         type="submit"

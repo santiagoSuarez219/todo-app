@@ -280,7 +280,8 @@ src/
     ├── 1786715738000-DropPaidInstallmentsFromDebts.ts      spec-026: columna reemplazada por cálculo derivado
     ├── 1787100000000-UnifyBudgetItemsIntoExpenses.ts       spec-035: fusiona budget_items en expenses, elimina la tabla
     ├── 1787100000001-AddModeToActivities.ts                spec-036: enum `activities_mode_enum` + columna `mode` nullable, sin backfill
-    └── 1787100000002-AddTrabajoToExpenseType.ts            spec-037: amplía `expenses_type_enum` con `trabajo`, sin backfill
+    ├── 1787100000002-AddTrabajoToExpenseType.ts            spec-037: amplía `expenses_type_enum` con `trabajo`, sin backfill
+    └── 1787100000003-AddPaymentDateToExpenses.ts           spec-038: columna `expenses.paymentDate` (date, nullable), sin backfill
 ```
 
 ### Entidades
@@ -338,6 +339,7 @@ src/
 | `description` | `varchar(255)` | requerido |
 | `amount` | `decimal(12,2)` | COP, **nullable** — monto real ejecutado |
 | `date` | `date` | **nullable** — fecha real de ejecución; siempre junto con `amount` |
+| `paymentDate` | `date` | nullable — fecha PLANEADA de pago (spec-038); independiente de `date` (ejecución real), fuera de los CHECK. `null` en PATCH la borra |
 | `plannedAmount` | `decimal(12,2)` | nullable — monto planeado del presupuesto |
 | `type` | `enum` | `basico \| lujo \| ahorro \| pago_deuda \| trabajo` (`trabajo`: spec-037) |
 | `budget` | FK → `budgets` | nullable, `onDelete: CASCADE` — presupuesto al que pertenece (spec-035) |
@@ -616,6 +618,13 @@ Si se envía `parentId` en una actividad de tipo `reminder`, `sanitizeByType` lo
 
 #### Presupuestos (`budgets.service.ts`, rediseñado en spec-035)
 
+> spec-038: `GET /budgets/:id` devuelve `expenses` ordenados por
+> `sortBudgetExpenses()` (`budget-expense-order.util.ts`): sin fecha efectiva
+> (`paymentDate ?? date`) arriba por `createdAt`; luego por fecha efectiva asc,
+> empate → `planned` antes que ejecutado → `createdAt`. Incluye además
+> `previousBudget`/`nextBudget` (`{id,name,month,year} | null`, el presupuesto
+> existente más cercano). `duplicate` (presupuesto y gasto) desplaza `paymentDate`.
+
 > spec-035 fusionó `BudgetItem` en `Expense`. Un ítem de presupuesto es un
 > gasto con `plannedAmount` + `budgetId`; puede o no tener ejecución
 > (`amount`/`date`) en la misma fila.
@@ -699,14 +708,14 @@ tools MCP para agentes de IA. Cada request crea un `McpServer` nuevo
 | `create_recurring_activity` | Crea plantilla de actividad recurrente |
 | `get_activity_instances` | Instancias generadas por una plantilla |
 | `cancel_future_instances` | Cancela instancias futuras pendientes de una plantilla |
-| `list_expenses` / `get_expense` / `create_expense` / `update_expense` / `delete_expense` | CRUD de gastos. `create_expense`/`update_expense` aceptan `plannedAmount`, `budgetId` y `creditCardId` (spec-035); `amount`/`date` opcionales, con `.refine()` de consistencia — ver "Presupuestos" arriba |
-| `duplicate_expense` | Duplica un gasto individual a otro mes/año tal cual (amount/date incluidos si el origen los tenía) — asimetría deliberada con `duplicate_budget` |
+| `list_expenses` / `get_expense` / `create_expense` / `update_expense` / `delete_expense` | CRUD de gastos. `create_expense`/`update_expense` aceptan `plannedAmount`, `budgetId` y `creditCardId` (spec-035) y `paymentDate` (spec-038: fecha planeada de pago, distinta de `date`; `null` la borra en update); `amount`/`date` opcionales, con `.refine()` de consistencia — ver "Presupuestos" arriba |
+| `duplicate_expense` | Duplica un gasto individual a otro mes/año tal cual (amount/date/paymentDate incluidos si el origen los tenía, desplazados) — asimetría deliberada con `duplicate_budget` |
 | `list_incomes` / `get_income` / `create_income` / `update_income` / `delete_income` | CRUD de ingresos |
 | `list_purchases` / `get_purchase` / `create_purchase` / `update_purchase` / `delete_purchase` | CRUD de lista de deseos |
 | `list_accounts` / `get_account` / `create_account` / `update_account` / `delete_account` | CRUD de cuentas |
 | `list_credit_cards` / `get_credit_card` / `create_credit_card` / `update_credit_card` / `delete_credit_card` | CRUD de tarjetas de crédito |
 | `list_cdts` / `get_cdt` / `get_active_cdts` / `create_cdt` / `update_cdt` / `delete_cdt` | CRUD de CDTs + consulta de activos |
-| `list_budgets` / `get_budget` / `create_budget` / `update_budget` / `delete_budget` | CRUD de presupuestos. `create_budget` ya no acepta `items` anidados (nace vacío, spec-035); `get_budget` devuelve `expenses`/`byType` en vez de `items`/`typeSummary`; `delete_budget` borra en cascada todos los gastos, incluidos ejecutados |
+| `list_budgets` / `get_budget` / `create_budget` / `update_budget` / `delete_budget` | CRUD de presupuestos. `create_budget` ya no acepta `items` anidados (nace vacío, spec-035); `get_budget` devuelve `expenses`/`byType` en vez de `items`/`typeSummary`, con `expenses` ordenados y `previousBudget`/`nextBudget` (spec-038); `delete_budget` borra en cascada todos los gastos, incluidos ejecutados |
 | `get_monthly_expense_summary` | Contrato rediseñado en spec-035: `plannedTotal`/`executedTotal`/`variance`/`pendingPlannedTotal`/`unplannedTotal`/`byType`/`cardTotals` — ya no `budgetTotal`/`expensesTotal`/`combinedTotal` |
 | `duplicate_budget` | Duplica un presupuesto: copia **solo el plan** de sus gastos (spec-035) + todos los ingresos, con desplazamiento y clamp de fechas, a otro mes/año; 409 si el destino ya tiene presupuesto |
 | `list_debts` / `create_debt` / `pay_debt_full` | Deudas — `create_debt` materializa automáticamente las cuotas en presupuestos; `pay_debt_full` reemplaza al antiguo pago de cuota individual (eliminado en spec-026). **Sin** `update_debt` ni `delete_debt` (solo disponibles vía REST) |

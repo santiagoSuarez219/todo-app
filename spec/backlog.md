@@ -341,3 +341,10 @@
   silencio a la lista por defecto; los casts a `any` del bloque de spec-036 en
   `activities.service.spec.ts:1902-1915` ya no hacen falta; `CLAUDE.md` raíz,
   "Entidades del dominio → Activity", no menciona `mode`.
+
+## spec-038 — Navegación entre presupuestos y orden de gastos
+
+- **`paymentDate` no se muestra ni edita en `ExpenseForm` / `ExpensesView`.**
+  Solo se gestiona desde el detalle del presupuesto y el MCP. Como
+  `ExpenseForm` no envía el campo, un PATCH desde allí no la borra. Posible
+  mejora: exponerla en la vista de gastos.

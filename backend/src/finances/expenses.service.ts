@@ -171,9 +171,20 @@ export class ExpensesService {
       );
     }
 
+    // spec-038: paymentDate se desplaza al mes destino (día recortado).
+    const destPaymentDate = sourceExpense.paymentDate
+      ? this.shiftDate(
+          sourceExpense.paymentDate,
+          Number(sourceExpense.paymentDate.split('-')[1]),
+          dto.month,
+          dto.year,
+        )
+      : null;
+
     const newExpense = this.expensesRepository.create({
       description: sourceExpense.description,
       plannedAmount: sourceExpense.plannedAmount,
+      paymentDate: destPaymentDate,
       amount: sourceExpense.amount,
       type: sourceExpense.type,
       date: destDate,

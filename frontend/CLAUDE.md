@@ -215,7 +215,7 @@ Pages
 | `/finances/credit-cards` | `CreditCardsView` | Tarjetas de crédito |
 | `/finances/cdts` | `CdtsView` | CDTs |
 | `/finances/budgets` | `BudgetsView` | Presupuestos |
-| `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto |
+| `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto — botones anterior/siguiente (spec-038, vienen en `previousBudget`/`nextBudget`), gastos ordenados por el backend, columnas "Fecha de pago" y "Fecha ejecución", resaltado ≈1,5 s de la fila guardada; el wrapper usa `key={id}` para reiniciar el estado local al cambiar de presupuesto |
 | `/finances/debts` | `DebtsView` | Deudas |
 
 Todas las rutas están dentro de `<MainLayout>` (sidebar + navbar). Las rutas
@@ -311,7 +311,8 @@ existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
   `Debt`, `Expense`, `Income`, `Purchase`, más `BudgetForm.tsx`.
 - `PlannedExpenseForm.tsx` (spec-035, reemplaza a `BudgetItemForm.tsx`):
   agrega un gasto planeado a un presupuesto — crea un `Expense` con
-  `plannedAmount` + `budgetId`, sin `amount`/`date`.
+  `plannedAmount` + `budgetId`, sin `amount`/`date`. Desde spec-038 incluye
+  un campo opcional "Fecha de pago" (`paymentDate`; vacío → `undefined`).
 
 ---
 
