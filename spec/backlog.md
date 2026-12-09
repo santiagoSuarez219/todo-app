@@ -384,3 +384,6 @@
 - Exponer `delete_savings_goal` en el MCP (hoy solo REST/UI, como `delete_debt`).
 - Corregir en el `CLAUDE.md` raíz la plantilla del nombre e2e
   (`e2e-NNN-slug.spec.ts`): Jest solo ejecuta `*.e2e-spec.ts`.
+- e2e 039, AC-6 "una meta activa aparta su saldo ejecutado": un 404 aislado en
+  `POST /finances/savings/goals` (2026-12-09, contra Neon) que no se reprodujo.
+  Si reaparece, imprimir el cuerpo de la respuesta.

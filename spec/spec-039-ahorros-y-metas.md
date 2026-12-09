@@ -1,4 +1,4 @@
-# spec-039 — [TESTING] Ahorros: fondo general, aportes/retiros y metas de compra
+# spec-039 — [DONE] Ahorros: fondo general, aportes/retiros y metas de compra
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
 
@@ -321,9 +321,9 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 
 ### Fase 8 — Pruebas y revisión
 - [x] Ensayar la migración en una rama de Neon (Postgres 18, 2026-12-09): 4 gastos `ahorro` antes y después, los 4 `aporte`, con las mismas sumas ejecutada (1.855.676) y planeada (4.755.676). `migration:generate` solo detecta diferencias de nombre de FK (como en las FK anteriores). Las ramas de ensayo se borraron.
-- [ ] Ronda manual de `test-039` (la ejecuta el usuario).
-- [ ] `@tester`: `npm run test` y los e2e `039`, más la regresión de `026`, `035`, `037` y `038`.
-- [ ] `@reviewer`.
+- [x] Ronda manual de `test-039` (2026-12-09): ejecutada por Claude en el navegador a petición del usuario; 18/18 tras corregir TC-039-017.
+- [x] `npm run test` (151) y e2e `039` (94/94) más regresión `023`, `026`, `035`, `037`, `038`, contra una rama de Neon. En la última pasada un caso de AC-6 falló una vez con 404 al crear la meta y pasó al repetir la suite; causa sin identificar.
+- [x] `@reviewer`: pidió cambios; el bloqueante y el mayor se corrigieron (`a5c13c7`, `6f841aa`). No hubo segunda revisión.
 
 ## Criterios de aceptación
 

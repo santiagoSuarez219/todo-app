@@ -11,25 +11,25 @@
 
 | Recurso | Endpoint de creación | Identificador | Eliminado |
 |---------|----------------------|---------------|-----------|
-| Presupuesto 6/2028 (TC-003) | `POST /finances/budgets` | `8e3636b5-9fa4-48e1-ae8d-1fb652c797e1` | ⬜ |
-| Presupuesto 7/2028 (TC-005) | `POST /finances/budgets` | `403430a3-b79c-47f4-b546-d57234fcc1d2` | ⬜ |
-| Gasto "Aporte suelto" (TC-005) | `POST /finances/expenses` | `a6538227-427b-4c24-9293-d5539151c871` | ⬜ |
-| Tarjeta de crédito (TC-006) | `POST /finances/credit-cards` | `922268eb-a02c-4fab-804c-abc24e2650cd` | ⬜ |
-| Presupuesto 8/2028 (TC-006) | `POST /finances/budgets` | `c8b0bee5-c59f-4804-8721-d05e6e046b16` | ⬜ |
-| Gasto "Aporte planeado" (TC-006) | `POST /finances/expenses` | `fe309354-c01d-4f84-a765-93ed6ac67814` | ⬜ |
-| Gasto "Retiro planeado" (TC-006) | `POST /finances/expenses` | `68595ad1-0f34-4b59-984e-7455b5bc665a` | ⬜ |
-| Gasto "Retiro con tarjeta" (TC-006) | `POST /finances/expenses` | `8daa213c-f009-450b-9ae9-04d15a955507` | ⬜ |
-| Meta "Retiros" (TC-004) | `POST /finances/savings/goals` | `a93d9836-4f2c-45fd-858c-5d5be90f2798` | ⬜ |
-| Deseo "Deseo para crear meta" (TC-008) | `POST /finances/purchases` | `6d396be3-c015-4159-9434-126fb6236214` | ⬜ |
-| Meta "Detalle y edicion" (TC-009/010/015/016) | `POST /finances/savings/goals` | `365c298e-06dd-4e90-87bc-d0f6a48ada71` | ⬜ |
-| Meta "Sin meses futuros" (TC-010) | `POST /finances/savings/goals` | `f9df9f79-dc2b-4226-9fdb-1ad9b097aabb` | ⬜ |
-| Deseo "Compra con sobrante" (TC-011) | `POST /finances/purchases` | `cf051c46-09fc-4691-b13e-3f25f5897ba5` | ⬜ |
-| Meta "Sobrante" (TC-011) | `POST /finances/savings/goals` | `596ef16c-0cae-4d70-a85f-a513c3204d9d` | ⬜ |
-| Meta "Faltante" (TC-012) | `POST /finances/savings/goals` | `b6f19a64-738c-4d78-accb-47a3e1da6cf9` | ⬜ |
-| Deseo "Meta a cancelar" (TC-013) | `POST /finances/purchases` | `70c6a814-eeb2-406d-8748-89028e699a18` | ⬜ |
-| Meta "Cancelar" (TC-013) | `POST /finances/savings/goals` | `da9e8157-3266-4c23-9f0c-c2ed16cfe0a1` | ⬜ |
-| Meta "Eliminar" (TC-014) | `POST /finances/savings/goals` | `11ab2154-6111-47fb-aafb-988edc62c507` | ⬜ |
-| Gasto "Retiro de meta a eliminar" (TC-014) | `POST /finances/expenses` | `2b680be1-f85b-40c8-8ffa-9de7bf038c00` | ⬜ |
+| Presupuesto 6/2028 (TC-003) | `POST /finances/budgets` | `8e3636b5-9fa4-48e1-ae8d-1fb652c797e1` | ✅ |
+| Presupuesto 7/2028 (TC-005) | `POST /finances/budgets` | `403430a3-b79c-47f4-b546-d57234fcc1d2` | ✅ |
+| Gasto "Aporte suelto" (TC-005) | `POST /finances/expenses` | `a6538227-427b-4c24-9293-d5539151c871` | ✅ |
+| Tarjeta de crédito (TC-006) | `POST /finances/credit-cards` | `922268eb-a02c-4fab-804c-abc24e2650cd` | ✅ |
+| Presupuesto 8/2028 (TC-006) | `POST /finances/budgets` | `c8b0bee5-c59f-4804-8721-d05e6e046b16` | ✅ |
+| Gasto "Aporte planeado" (TC-006) | `POST /finances/expenses` | `fe309354-c01d-4f84-a765-93ed6ac67814` | ✅ |
+| Gasto "Retiro planeado" (TC-006) | `POST /finances/expenses` | `68595ad1-0f34-4b59-984e-7455b5bc665a` | ✅ |
+| Gasto "Retiro con tarjeta" (TC-006) | `POST /finances/expenses` | `8daa213c-f009-450b-9ae9-04d15a955507` | ✅ |
+| Meta "Retiros" (TC-004) | `POST /finances/savings/goals` | `a93d9836-4f2c-45fd-858c-5d5be90f2798` | ✅ |
+| Deseo "Deseo para crear meta" (TC-008) | `POST /finances/purchases` | `6d396be3-c015-4159-9434-126fb6236214` | ✅ |
+| Meta "Detalle y edicion" (TC-009/010/015/016) | `POST /finances/savings/goals` | `365c298e-06dd-4e90-87bc-d0f6a48ada71` | ✅ |
+| Meta "Sin meses futuros" (TC-010) | `POST /finances/savings/goals` | `f9df9f79-dc2b-4226-9fdb-1ad9b097aabb` | ✅ |
+| Deseo "Compra con sobrante" (TC-011) | `POST /finances/purchases` | `cf051c46-09fc-4691-b13e-3f25f5897ba5` | ✅ |
+| Meta "Sobrante" (TC-011) | `POST /finances/savings/goals` | `596ef16c-0cae-4d70-a85f-a513c3204d9d` | ✅ |
+| Meta "Faltante" (TC-012) | `POST /finances/savings/goals` | `b6f19a64-738c-4d78-accb-47a3e1da6cf9` | ✅ |
+| Deseo "Meta a cancelar" (TC-013) | `POST /finances/purchases` | `70c6a814-eeb2-406d-8748-89028e699a18` | ✅ |
+| Meta "Cancelar" (TC-013) | `POST /finances/savings/goals` | `da9e8157-3266-4c23-9f0c-c2ed16cfe0a1` | ✅ |
+| Meta "Eliminar" (TC-014) | `POST /finances/savings/goals` | `11ab2154-6111-47fb-aafb-988edc62c507` | ✅ |
+| Gasto "Retiro de meta a eliminar" (TC-014) | `POST /finances/expenses` | `2b680be1-f85b-40c8-8ffa-9de7bf038c00` | ✅ |
 
 **Saldo inicial original del fondo:** `0` (fecha `null`)
 **Entorno de pruebas:** backend local en `:3003` contra la rama de Neon `spec-039-manual-tests` (`br-quiet-dawn-aqqx7lcv`); al cerrar la ronda se borra la rama
@@ -459,4 +459,4 @@
 - Observaciones de TC-005/010/011/013/016 corregidas tras la ronda (Guardar fijo a la derecha, texto de aporte aproximado solo al crear, "Compra: …", chip de meta no activa en gris, conteo de aportes al borrar presupuesto); de ellas solo TC-005 se reverificó en pantalla.
 - Hallazgos escalados a `spec/backlog.md`: ninguno todavía (pendiente de decidir si se corrigen en este spec).
 - Datos creados durante la ronda (gastos de TC-003/004, metas de TC-007/008, retiros de compra) viven solo en la rama de Neon.
-- Limpieza de datos de prueba: ⬜ Pendiente (se hace borrando la rama de Neon).
+- Limpieza de datos de prueba: ✅ Completada (rama de Neon `spec-039-manual-tests` borrada).
