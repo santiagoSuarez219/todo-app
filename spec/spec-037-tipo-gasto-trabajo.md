@@ -1,4 +1,4 @@
-# spec-037 — [NOT STARTED] Tipo de gasto `trabajo`
+# spec-037 — [IN PROGRESS] Tipo de gasto `trabajo`
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -118,40 +118,40 @@ Se agrega un quinto tipo, `trabajo`.
 - [x] `docs/testing/test-037-tipo-gasto-trabajo.md`
 
 ### Fase 1 — Backend: enum
-- [ ] `expense-type.enum.ts`: `TRABAJO = 'trabajo'`.
-- [ ] Confirmar que DTOs, entidad y `computeTypeBreakdown()` no requieren
+- [x] `expense-type.enum.ts`: `TRABAJO = 'trabajo'`.
+- [x] Confirmar que DTOs, entidad y `computeTypeBreakdown()` no requieren
       cambios.
 
 ### Fase 2 — Migración
-- [ ] `1787100000002-AddTrabajoToExpenseType.ts`: `up` amplía el enum con el
+- [x] `1787100000002-AddTrabajoToExpenseType.ts`: `up` amplía el enum con el
       patrón de spec-032; `down` convierte `trabajo` → `basico` (D2) y lo
       reduce. Comentario: sin backfill.
-- [ ] Ejecutar contra la base de desarrollo y verificar
+- [ ] (PENDIENTE: base local apagada) Ejecutar contra la base de desarrollo y verificar
       `enum_range(NULL::expenses_type_enum)`.
-- [ ] `npx eslint <archivos>` **sin `--fix`** y `npm run build`.
+- [x] `npx eslint <archivos>` **sin `--fix`** y `npm run build`.
 
 ### Fase 3 — Frontend
 > Leer `frontend/DESIGN.md` y las skills `react-best-practices`,
 > `react-hook-form`, `zod` y `tailwind-css-patterns` antes de escribir código.
-- [ ] `types/index.ts`: `TRABAJO`.
-- [ ] Etiqueta "Trabajo" y color (D1) en los cuatro mapas.
-- [ ] `PlannedExpenseForm.tsx`: agregar `'trabajo'` al `z.enum` literal.
-- [ ] `npm run lint` y `npm run build` en `frontend/`.
+- [x] `types/index.ts`: `TRABAJO`.
+- [x] Etiqueta "Trabajo" y color (D1) en los cuatro mapas.
+- [x] `PlannedExpenseForm.tsx`: agregar `'trabajo'` al `z.enum` literal.
+- [x] `npm run lint` y `npm run build` en `frontend/`.
 
 ### Fase 4 — MCP: actualizar `todo-api`
 > Se ejecuta antes de las pruebas e2e. Delegada a `@mcp-builder`.
-- [ ] Schemas Zod de `create_expense` y `update_expense` (y cualquier otro con
+- [x] Schemas Zod de `create_expense` y `update_expense` (y cualquier otro con
       los literales del enum), con su descripción.
-- [ ] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
-- [ ] Verificar `docs/mcps/README.md` (no hay tools nuevas; confirmar que no
+- [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md`.
+- [x] Verificar `docs/mcps/README.md` (no hay tools nuevas; confirmar que no
       enumera los tipos).
 - [ ] Verificar `TC-MCP-037-*` por JSON-RPC contra el backend de desarrollo.
 
 ### Fase 5 — Documentación técnica
-- [ ] `backend/CLAUDE.md`: `Expense.type`, bloque de enums y lista de
+- [x] `backend/CLAUDE.md`: `Expense.type`, bloque de enums y lista de
       migraciones.
-- [ ] `frontend/CLAUDE.md`: `ExpenseType`.
-- [ ] `frontend/DESIGN.md`: documentar el color del tipo de gasto si se
+- [x] `frontend/CLAUDE.md`: `ExpenseType`.
+- [x] `frontend/DESIGN.md`: documentar el color del tipo de gasto si se
       aprueba D1.
 
 ### Fase 6 — Pruebas
@@ -191,5 +191,5 @@ Se agrega un quinto tipo, `trabajo`.
 
 ## Aprobación de implementación
 > Claude no escribe código de implementación hasta que esta sección esté marcada.
-- [ ] Paquete (spec + pruebas) aprobado por el usuario
-- **Fecha de aprobación:** {{fecha}}
+- [x] Paquete (spec + pruebas) aprobado por el usuario
+- **Fecha de aprobación:** 2026-12-08 (D1 y D2 aprobadas como propuestas)
