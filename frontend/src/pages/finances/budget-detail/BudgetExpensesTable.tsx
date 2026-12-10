@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   useCreateExpense,
   useDeleteExpense,
@@ -38,6 +38,14 @@ interface EditState {
 }
 
 const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', paymentDate: '', type: ExpenseType.BASICO, creditCardId: '', savingsMovement: 'aporte' };
+
+/** Por qué no se puede guardar la fila en edición; `null` si se puede. */
+function editBlockReason({ description, plannedAmount, amount, date }: EditState): string | null {
+  if (!description.trim()) return 'La descripción es requerida.';
+  if (!!amount !== !!date) return 'El monto real y la fecha de ejecución van juntos: completa o vacía ambos.';
+  if (!plannedAmount && !amount) return 'El gasto necesita un monto planeado, o un monto real con su fecha.';
+  return null;
+}
 
 // Duración del resaltado de la fila recién guardada (spec-038, D5).
 const HIGHLIGHT_MS = 1500;
@@ -278,8 +286,10 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                   const isSaving = isUpdatingExpense && isEditing;
 
                   if (isEditing) {
+                    const invalidReason = editBlockReason(editState);
                     return (
-                      <tr key={expense.id} className="bg-blue-50 dark:bg-blue-900/10">
+                      <Fragment key={expense.id}>
+                      <tr className="bg-blue-50 dark:bg-blue-900/10">
                         <td className="px-4 py-2">
                           <input
                             type="text"
@@ -385,23 +395,18 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                             disabled={isSaving}
                           />
                         </td>
-                        {/* Fija a la derecha: Guardar queda visible aunque la tabla tenga scroll. */}
-                        <td className="px-4 py-2 sticky right-0 bg-blue-50 dark:bg-gray-800">
-                          <div className="flex items-center justify-end gap-1">
+                        <td />
+                      </tr>
+                      {/* Fija a la izquierda: visible aunque la tabla tenga scroll, sin tapar campos. */}
+                      <tr className="bg-blue-50 dark:bg-blue-900/10">
+                        <td colSpan={7} className="px-4 pb-2">
+                          <div className="sticky left-4 flex w-fit items-center gap-1">
                             <button
                               onClick={() => saveEditing(expense)}
-                              disabled={
-                                isSaving ||
-                                !editState.description.trim() ||
-                                (!editState.plannedAmount && !(editState.amount && editState.date)) ||
-                                (!!editState.amount !== !!editState.date)
-                              }
+                              disabled={isSaving || invalidReason != null}
+                              aria-describedby={invalidReason ? `edit-reason-${expense.id}` : undefined}
                               className="p-1.5 rounded text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 disabled:opacity-40 transition-colors"
-                              title={
-                                !!editState.amount !== !!editState.date
-                                  ? 'El monto real y la fecha de ejecución van juntos: completa o vacía ambos'
-                                  : 'Guardar'
-                              }
+                              title="Guardar"
                             >
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -417,9 +422,15 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                               </svg>
                             </button>
+                            {invalidReason && (
+                              <p id={`edit-reason-${expense.id}`} role="status" className="ml-2 text-xs text-yellow-700 dark:text-yellow-400">
+                                {invalidReason}
+                              </p>
+                            )}
                           </div>
                         </td>
                       </tr>
+                      </Fragment>
                     );
                   }
 

@@ -267,8 +267,8 @@ presupuesto, que se crea solo si hace falta.
 - [x] `spec/backlog.md`: cerrar como obsoletos los ítems de `ExpenseCard` "Sin presupuesto", `paymentDate` en `ExpensesView`, lint de `ExpensesView.tsx:151` y la edición inline de spec-038
 
 ### Fase 8 — Pruebas y revisión
-- [ ] `@reviewer`
-- [ ] Ronda manual `test-040` (la ejecuta el usuario)
+- [x] `@reviewer`
+- [x] Ronda manual `test-040` (la ejecuta el usuario)
 - [ ] `@tester`: `npm run test` y `npm run test:e2e` en verde (incluidos e2e-023, 026, 035, 038, 039) y build de backend y frontend
 
 ### Nota de despliegue
@@ -291,6 +291,9 @@ Despliegue, paso 2).
   sin las líneas `DB_*`: e2e-023, 026, 035, 037, 038, 039 y 040 en verde (206 pruebas, 3 `todo`). En
   la suite completa solo fallan además `app.e2e-spec` y `auth.e2e-spec` TC-014 (previos, en backlog).
   Los 12 casos TC-MCP-040 pasan por JSON-RPC (meses de 2037); la ronda manual sigue pendiente.
+- **Ronda manual (2026-12-10):** 16/16 en Chrome. Hallazgos corregidos: la edición inline explica
+  por qué no se puede guardar, y Guardar/Cancelar van en una línea bajo la fila (la columna fija de
+  spec-038 tapaba "Real" en ventanas angostas).
 - `e2e-040`: lee el vínculo como `budget.id` (la API no devuelve `budgetId`, tampoco la MCP) y usa
   meses de 2032 que no choquen con las cuotas de la meta de AC-9.
 - `e2e-035` AC-7: un origen pasa del mes 6 al 11 (junio ya lo auto-crea el caso anterior).

@@ -18,20 +18,20 @@
 
 | Recurso | Endpoint de creación | Identificador | Eliminado |
 |---------|----------------------|---------------|-----------|
-| Presupuesto 2029-03 "[TEST-040] Marzo base" (TC-003…008) | `POST /finances/budgets` | `f2ce5716-03ba-4e58-ba66-ba7da474a50d` | ⬜ |
-| Gasto planeado "[TEST-040] Arriendo" 500000 (TC-005, 006, 008) | `POST /finances/expenses` (`budgetId` 2029-03, `plannedAmount`) | `12306fd5-2576-47fa-b5cd-f70a2e5a3223` | ⬜ |
-| Gasto ejecutado "[TEST-040] Mercado" 120000 (TC-005, 006) | `POST /finances/expenses` (`budgetId` 2029-03, `amount`, `date` 2029-03-05) | `de1781ed-12cd-4923-a776-999c69c77678` | ⬜ |
-| Gasto planeado+ejecutado "[TEST-040] Internet" plan 80000 / real 80000 (TC-005) | `POST /finances/expenses` | `081837de-9147-4b53-bff9-9ee745e739fb` | ⬜ |
-| Tarjeta de crédito "[TEST-040] Tarjeta" (TC-007) | `POST /finances/credit-cards` | `cd082a4e-d4fb-47e1-a2ef-ba9cea70bc91` | ⬜ |
-| Gasto con tarjeta "[TEST-040] Cena con tarjeta" (TC-007) | `POST /finances/expenses` (`creditCardId`) | `cbbf9075-bbc3-4c14-a0c1-2f61db390970` | ⬜ |
-| Ingreso "[TEST-040] Sueldo" 3000000, 2029-03-01 (TC-009, 010) | lo crea el usuario en TC-009 | — | ⬜ |
-| Ingreso "[TEST-040] Freelance" 500000, 2029-03-15 (TC-010) | `POST /finances/incomes` | `6bca784d-36f2-4452-9f01-72232c2995e6` | ⬜ |
-| Presupuesto 2029-04 "[TEST-040] Abril destino" (TC-013) | `POST /finances/budgets` | `e116b9ba-be46-457a-9ae2-1c03eac7da2a` | ⬜ |
-| Gasto planeado "[TEST-040] Propio de abril" 30000 en 2029-04 (TC-013) | `POST /finances/expenses` | `3671541f-c53c-4a9d-a914-bf0200bffdd4` | ⬜ |
-| Presupuesto 2029-08 "[TEST-040] Borrar con ingresos" (TC-014) | `POST /finances/budgets` | `78df6229-04f3-48ff-b5af-5008b6ae3548` | ⬜ |
-| Ingreso "[TEST-040] Ingreso de agosto" 100000, 2029-08-10 (TC-014) | `POST /finances/incomes` | `f154eb0d-11cd-4383-9e68-702c08dba0e4` | ⬜ |
-| Meta "[TEST-040] Meta" 400000, 2 cuotas desde 2029-03 (TC-015) | `POST /finances/savings/goals` | `9413a9c5-41d8-44f9-a694-82996db95a1a` | ⬜ |
-| Presupuestos auto-creados 2029-05, 2029-06, 2029-07 (TC-008, 011, 012) | auto (backend) | `{{ids}}` | ⬜ |
+| Presupuesto 2029-03 "[TEST-040] Marzo base" (TC-003…008) | `POST /finances/budgets` | `f2ce5716-03ba-4e58-ba66-ba7da474a50d` | ✅ |
+| Gasto planeado "[TEST-040] Arriendo" 500000 (TC-005, 006, 008) | `POST /finances/expenses` (`budgetId` 2029-03, `plannedAmount`) | `12306fd5-2576-47fa-b5cd-f70a2e5a3223` | ✅ |
+| Gasto ejecutado "[TEST-040] Mercado" 120000 (TC-005, 006) | `POST /finances/expenses` (`budgetId` 2029-03, `amount`, `date` 2029-03-05) | `de1781ed-12cd-4923-a776-999c69c77678` | ✅ |
+| Gasto planeado+ejecutado "[TEST-040] Internet" plan 80000 / real 80000 (TC-005) | `POST /finances/expenses` | `081837de-9147-4b53-bff9-9ee745e739fb` | ✅ |
+| Tarjeta de crédito "[TEST-040] Tarjeta" (TC-007) | `POST /finances/credit-cards` | `cd082a4e-d4fb-47e1-a2ef-ba9cea70bc91` | ✅ |
+| Gasto con tarjeta "[TEST-040] Cena con tarjeta" (TC-007) | `POST /finances/expenses` (`creditCardId`) | `cbbf9075-bbc3-4c14-a0c1-2f61db390970` | ✅ |
+| Ingreso "[TEST-040] Sueldo" 3000000, 2029-03-01 (TC-009, 010) | lo crea el usuario en TC-009 | — | ✅ |
+| Ingreso "[TEST-040] Freelance" 500000, 2029-03-15 (TC-010) | `POST /finances/incomes` | `6bca784d-36f2-4452-9f01-72232c2995e6` | ✅ |
+| Presupuesto 2029-04 "[TEST-040] Abril destino" (TC-013) | `POST /finances/budgets` | `e116b9ba-be46-457a-9ae2-1c03eac7da2a` | ✅ |
+| Gasto planeado "[TEST-040] Propio de abril" 30000 en 2029-04 (TC-013) | `POST /finances/expenses` | `3671541f-c53c-4a9d-a914-bf0200bffdd4` | ✅ |
+| Presupuesto 2029-08 "[TEST-040] Borrar con ingresos" (TC-014) | `POST /finances/budgets` | `78df6229-04f3-48ff-b5af-5008b6ae3548` | ✅ |
+| Ingreso "[TEST-040] Ingreso de agosto" 100000, 2029-08-10 (TC-014) | `POST /finances/incomes` | `f154eb0d-11cd-4383-9e68-702c08dba0e4` | ✅ |
+| Meta "[TEST-040] Meta" 400000, 2 cuotas desde 2029-03 (TC-015) | `POST /finances/savings/goals` | `9413a9c5-41d8-44f9-a694-82996db95a1a` | ✅ |
+| Presupuestos auto-creados 2029-05, 2029-06, 2029-07 (TC-008, 011, 012) | auto (backend) | `{{ids}}` | ✅ |
 
 **Entorno de pruebas:** backend y frontend locales contra la rama desechable de Neon `spec-040-ronda-manual` (`br-frosty-rice-aqyj3spz`), migrada hasta `...06`. Meses de 2029 porque la copia de producción ya tiene presupuestos en 2027
 **Fecha de la ronda:** 2026-12-10
@@ -105,8 +105,8 @@
 5. Editar "Mercado" (solo ejecutado): intentar vaciar monto y fecha; guardar.
 6. Editar "Internet": cambiar solo la fecha de ejecución a otro mes y guardar.
 **Resultado esperado:** Los pasos 1-3 se guardan y la fila cambia de estado (planeado / ejecutado / conciliado) con totales actualizados. Los pasos 4 y 5 se rechazan con un mensaje claro porque el gasto se quedaría sin plan ni ejecución; el gasto no cambia. En el paso 6 el gasto sigue en el mismo presupuesto (cambiar la fecha no lo mueve).
-**Estado:** ❌ Fallido
-**Hallazgos:** Pasos 1-3 y 6 correctos. En los pasos 4 y 5 el gasto no cambia porque "Guardar" queda deshabilitado, pero sin mensaje que explique por qué (el tooltip dice solo "Guardar").
+**Estado:** ✅ Aprobado
+**Hallazgos:** Pasos 1-3 y 6 correctos. En los pasos 4 y 5 el gasto no cambia porque "Guardar" queda deshabilitado, pero sin mensaje que explique por qué (el tooltip dice solo "Guardar"). **Corregido y repetido el 2026-12-10:** la fila muestra el motivo en cada combinación inválida y al completar los datos vuelve a guardar.
 
 ### TC-040-006 — Búsqueda por descripción y filtro Todos/Planeados/Ejecutados (AC-17)
 **Precondición:** Presupuesto 2029-03 con gastos planeados, ejecutados y conciliados.
@@ -220,7 +220,7 @@
 3. Cambiar solo el monto y guardar.
 **Resultado esperado:** Tipo, movimiento y meta del aporte no se pueden modificar (control deshabilitado o error claro); el monto sí. Los demás gastos mantienen su edición normal.
 **Estado:** ✅ Aprobado
-**Hallazgos:** Tipo y movimiento deshabilitados, meta sin control; el monto planeado se guarda (210.000). En ventana de 870 px la columna fija de acciones tapa el campo "Real" durante la edición.
+**Hallazgos:** Tipo y movimiento deshabilitados, meta sin control; el monto planeado se guarda (210.000). En ventana de 870 px la columna fija de acciones tapa el campo "Real" durante la edición. **Corregido el 2026-12-10:** las acciones pasaron a una línea propia bajo la fila.
 
 ### TC-040-016 — Tema oscuro en el detalle de presupuesto
 **Precondición:** Tema oscuro activo; presupuesto 2029-03 con gastos e ingresos.
@@ -338,7 +338,7 @@
 **Hallazgos:** {{observaciones}}
 
 ## Resumen de la ronda
-- Aprobados: 15 UI — Fallidos: 1 UI (TC-040-005) — Pendientes: 0 UI
+- Aprobados: 16 UI — Fallidos: 0 — Pendientes: 0 UI
 - MCP: los 12 casos se verificaron por JSON-RPC con un guion (meses de 2037); ver el spec
 - Hallazgos escalados a `spec/backlog.md`: ninguno
-- Limpieza de datos de prueba: ⬜ Pendiente
+- Limpieza de datos de prueba: ✅ Completada (se borró la rama de Neon `spec-040-ronda-manual` completa)
