@@ -1,4 +1,4 @@
-# spec-040 — [TESTING] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
+# spec-040 — [DONE] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -269,7 +269,7 @@ presupuesto, que se crea solo si hace falta.
 ### Fase 8 — Pruebas y revisión
 - [x] `@reviewer`
 - [x] Ronda manual `test-040` (la ejecuta el usuario)
-- [ ] `@tester`: `npm run test` y `npm run test:e2e` en verde (incluidos e2e-023, 026, 035, 038, 039) y build de backend y frontend
+- [x] `@tester`: `npm run test` y `npm run test:e2e` en verde (incluidos e2e-023, 026, 035, 038, 039) y build de backend y frontend
 
 ### Nota de despliegue
 Antes del push a `main`: crear en Neon la rama `backup-pre-vX.Y.Z` y dejarla
