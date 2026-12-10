@@ -234,6 +234,8 @@ Todos siguen el mismo patrón CRUD base (`POST`, `GET` paginado, `GET /:id`, `PA
 - `Expense.vehicleId` es opcional: no aplica a aportes de ahorro y no se puede
   cambiar en un gasto generado (400).
 - Un vehículo archivado no admite trayectos ni tanqueos nuevos.
+- `GET /budgets/:id` marca `generatedByVehicle: true` en los gastos creados por
+  un tanqueo, mantenimiento o peaje (la UI les bloquea el vehículo).
 - Fórmula y rendimiento real: funciones puras `trip-cost.util.ts` y
   `refuel-efficiency.util.ts`. Los decimales del módulo salen como `number`.
 
@@ -817,6 +819,14 @@ tools MCP para agentes de IA. Cada request crea un `McpServer` nuevo
 | `list_debts` / `create_debt` / `pay_debt_full` | Deudas — `create_debt` materializa automáticamente las cuotas en presupuestos; `pay_debt_full` reemplaza al antiguo pago de cuota individual (eliminado en spec-026). **Sin** `update_debt` ni `delete_debt` (solo disponibles vía REST) |
 | `get_savings_summary` / `update_savings_fund` | Ahorros (spec-039): resumen de saldos (fondo general, apartado en metas, total y proyecciones) y ajuste del saldo inicial del fondo |
 | `list_savings_goals` / `get_savings_goal` / `create_savings_goal` / `update_savings_goal` / `purchase_savings_goal` / `cancel_savings_goal` | Metas de ahorro (spec-039): `create_savings_goal` materializa los aportes mensuales; `purchase_savings_goal` crea el retiro, completa la meta y marca el deseo `comprado`; `cancel_savings_goal` devuelve el saldo al fondo. **No existe `delete_savings_goal`** (solo REST/UI, mínimo privilegio como `delete_debt`). Los errores de servicio llegan con `isError: true` |
+| `list_vehicles` / `get_vehicle` / `create_vehicle` / `update_vehicle` | spec-041: vehículos; se archivan con `isActive: false` |
+| `list_fuel_prices` / `update_fuel_price` | spec-041: precio por tipo de combustible |
+| `list_maintenance_items` / `create_maintenance_item` / `update_maintenance_item` | spec-041: catálogo de mantenimiento por intervalo |
+| `estimate_trip_cost` | spec-041: calculadora; no persiste |
+| `list_vehicle_trips` / `create_vehicle_trip` / `update_vehicle_trip` | spec-041: trayectos estimados; peajes + parqueadero generan un gasto |
+| `list_vehicle_refuels` / `create_vehicle_refuel` / `update_vehicle_refuel` | spec-041: tanqueos con su gasto |
+| `list_maintenance_records` / `create_maintenance_record` / `update_maintenance_record` | spec-041: mantenimientos realizados con su gasto |
+| `get_vehicle_monthly_summary` | spec-041: estimado vs real. **No hay tools de borrado de vehículos** (solo REST/UI). `list_expenses`/`create_expense`/`update_expense` aceptan `vehicleId` |
 
 Reglas de gestión de MCPs, criterios para agregar tools nuevas y estructura de
 los system prompts: ver sección "MCPs del proyecto" en el `CLAUDE.md` raíz.
