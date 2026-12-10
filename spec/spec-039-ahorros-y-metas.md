@@ -325,6 +325,18 @@ Todos contra `todo-api` en desarrollo, con datos de prueba creados y limpiados v
 - [x] `npm run test` (151) y e2e `039` (94/94) más regresión `023`, `026`, `035`, `037`, `038`, contra una rama de Neon. En la última pasada un caso de AC-6 falló una vez con 404 al crear la meta y pasó al repetir la suite; causa sin identificar.
 - [x] `@reviewer`: pidió cambios; el bloqueante y el mayor se corrigieron (`a5c13c7`, `6f841aa`). Segunda revisión de las correcciones (2026-12-10): APROBADO; quedan sin e2e las guardas nuevas (ver `spec/backlog.md`).
 
+## Cambios durante la implementación
+
+Ajustes sobre lo aprobado, surgidos de la revisión y de las pruebas:
+
+- **T3 / AC-10:** en un aporte materializado tampoco se puede cambiar `budgetId` (400).
+- **D9 / AC-9:** un aporte futuro ya ejecutado se conserva y cuenta como comprometido; los aportes recreados toman los números libres más bajos.
+- **AC-11:** al eliminar una meta, un aporte futuro ya ejecutado se desvincula en vez de borrarse.
+- **AC-12:** la compra solo pasa a `comprado` un deseo que siga `pendiente`.
+- **PATCH de meta:** `null` en un campo distinto de `notes` responde 400.
+- **MCP:** `err()` devuelve ahora `isError: true` en **todas** las tools de `todo-api`, no solo en las de ahorros (confirmado por el usuario el 2026-12-09).
+- **UI:** el chip de meta no activa se muestra en gris con su estado; las tarjetas de gasto reparten los chips en varias líneas; Guardar queda fijo al editar en el presupuesto; `BudgetsService.findAll` incluye `savingsGoal` para contar aportes al borrar.
+
 ## Criterios de aceptación
 
 - **AC-1** Todo gasto `ahorro` tiene `savingsMovement` ∈ {`aporte`, `retiro`}; si se omite, el backend asigna `aporte`. Los gastos de otro tipo lo tienen en `null`; lo garantiza un CHECK en la DB.
