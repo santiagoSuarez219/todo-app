@@ -253,6 +253,20 @@ export const PurchaseStatus = {
 } as const;
 export type PurchaseStatus = (typeof PurchaseStatus)[keyof typeof PurchaseStatus];
 
+// spec-039: movimiento de ahorro y estado de las metas
+export const SavingsMovement = {
+  APORTE: 'aporte',
+  RETIRO: 'retiro',
+} as const;
+export type SavingsMovement = (typeof SavingsMovement)[keyof typeof SavingsMovement];
+
+export const SavingsGoalStatus = {
+  ACTIVA: 'activa',
+  COMPLETADA: 'completada',
+  CANCELADA: 'cancelada',
+} as const;
+export type SavingsGoalStatus = (typeof SavingsGoalStatus)[keyof typeof SavingsGoalStatus];
+
 // ─── Finances — Entities ─────────────────────────────────────────────────────
 
 // spec-035: Expense absorbe a BudgetItem — un gasto puede ser solo planeado
@@ -279,6 +293,10 @@ export interface Expense {
   debt?: { id: string } | null;
   installmentNumber?: number | null;
   executionStatus?: ExpenseExecutionStatus;
+  /** spec-039: solo con type 'ahorro'; null en cualquier otro tipo. */
+  savingsMovement?: SavingsMovement | null;
+  /** spec-039: meta de ahorro vinculada (aportes materializados y retiros). */
+  savingsGoal?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -402,9 +420,17 @@ export interface CreateExpenseDto {
   type: ExpenseType;
   budgetId?: string;
   creditCardId?: string | null;
+  /** spec-039: solo con type 'ahorro' (default aporte en el backend). */
+  savingsMovement?: SavingsMovement;
+  /** spec-039: solo con type 'ahorro' y meta activa. */
+  savingsGoalId?: string;
 }
 
-export type UpdateExpenseDto = Partial<Omit<CreateExpenseDto, 'budgetId' | 'paymentDate'>> & {
+export type UpdateExpenseDto = Partial<
+  Omit<CreateExpenseDto, 'budgetId' | 'paymentDate' | 'savingsGoalId'>
+> & {
+  /** spec-039: `null` explícito desvincula el gasto de su meta. */
+  savingsGoalId?: string | null;
   /** spec-038: `null` explícito borra la fecha de pago. */
   paymentDate?: string | null;
   /** `null` explícito desvincula el gasto de su presupuesto. */
@@ -441,6 +467,14 @@ export interface BudgetNeighbor {
   year: number;
 }
 
+/** spec-039: retiros de ahorros del mes — fuera de los totales del presupuesto. */
+export interface SavingsWithdrawals {
+  planned: number;
+  executed: number;
+  pending: number;
+  count: number;
+}
+
 export interface Budget {
   previousBudget?: BudgetNeighbor | null;
   nextBudget?: BudgetNeighbor | null;
@@ -454,6 +488,8 @@ export interface Budget {
   plannedTotal?: number;
   executedTotal?: number;
   variance?: number;
+  /** spec-039: presente en el detalle del presupuesto. */
+  savingsWithdrawals?: SavingsWithdrawals;
   createdAt: string;
   updatedAt: string;
 }
@@ -511,6 +547,8 @@ export interface MonthlySummary {
   unplannedTotal: number;
   byType: TypeBreakdown[];
   cardTotals: CardTotal[];
+  /** spec-039 */
+  savingsWithdrawals?: SavingsWithdrawals;
 }
 
 // ─── Finances — Debts ────────────────────────────────────────────────────────
@@ -567,6 +605,113 @@ export interface PayOffDebtResult {
 export interface SyncBudgetItemsResult {
   itemsCreated: number;
   budgetsCreated: number;
+}
+
+// ─── Finances — Savings (spec-039) ───────────────────────────────────────────
+
+export interface SavingsFund {
+  initialBalance: number;
+  initialBalanceDate: string | null;
+  balance: number;
+  projectedBalance: number;
+}
+
+export interface SavingsSummary {
+  fund: SavingsFund;
+  earmarkedBalance: number;
+  earmarkedProjectedBalance: number;
+  totalBalance: number;
+  projectedTotalBalance: number;
+  activeGoalsCount: number;
+}
+
+export interface UpdateSavingsFundDto {
+  initialBalance?: number;
+  initialBalanceDate?: string | null;
+}
+
+export interface SavingsGoalNextContribution {
+  number: number;
+  month: number;
+  year: number;
+  plannedAmount: number;
+}
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  totalMonths: number;
+  startMonth: number;
+  startYear: number;
+  status: SavingsGoalStatus;
+  purchaseId: string | null;
+  purchase: { id: string; description: string; status: PurchaseStatus } | null;
+  notes: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contributedAmount: number;
+  withdrawnAmount: number;
+  balance: number;
+  projectedBalance: number;
+  progressPct: number;
+  contributionsExecuted: number;
+  contributionsTotal: number;
+  isFullyFunded: boolean;
+  nextContribution: SavingsGoalNextContribution | null;
+}
+
+export interface SavingsGoalMovement {
+  id: string;
+  description: string;
+  savingsMovement: SavingsMovement;
+  plannedAmount: number | null;
+  amount: number | null;
+  date: string | null;
+  paymentDate: string | null;
+  installmentNumber: number | null;
+  executionStatus: ExpenseExecutionStatus;
+  budget: { id: string; name: string; month: number; year: number } | null;
+}
+
+export interface SavingsGoalDetail extends SavingsGoal {
+  movements: SavingsGoalMovement[];
+}
+
+export interface CreateSavingsGoalDto {
+  name: string;
+  targetAmount: number;
+  totalMonths: number;
+  startMonth: number;
+  startYear: number;
+  purchaseId?: string;
+  notes?: string;
+}
+
+export interface UpdateSavingsGoalDto {
+  name?: string;
+  targetAmount?: number;
+  totalMonths?: number;
+  startMonth?: number;
+  startYear?: number;
+  notes?: string | null;
+}
+
+export interface PurchaseSavingsGoalDto {
+  amount: number;
+  date: string;
+  description?: string;
+  creditCardId?: string;
+}
+
+export interface PurchaseSavingsGoalResult {
+  goal: SavingsGoalDetail;
+  expenseId: string;
+  contributionsRemoved: number;
+  /** >0 sobrante enviado al fondo; <0 faltante cubierto por el fondo. */
+  fundAdjustment: number;
 }
 
 // ─── Pagination ──────────────────────────────────────────────────────────────

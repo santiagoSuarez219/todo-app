@@ -266,6 +266,7 @@ API REST propia (NestJS), sin dependencias de APIs externas de terceros.
 | GET/POST/PATCH/DELETE | `/projects` | CRUD de proyectos |
 | GET/POST/PATCH/DELETE | `/activities` | CRUD de actividades, subtareas y plantillas recurrentes |
 | GET/POST/PATCH/DELETE | `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/cdts`, `/budgets`, `/debts` | CRUD estándar por recurso financiero |
+| GET/PATCH/POST/DELETE | `/finances/savings/{summary,fund,goals}` | Ahorros: saldos, fondo general y metas de compra (spec-039) |
 
 > Detalle completo de rutas, entidades, lógica de negocio y tools MCP: ver
 > `backend/CLAUDE.md`.
@@ -328,7 +329,7 @@ src/
 
 **Finanzas** (módulo `finances/`) — detalle completo en `backend/CLAUDE.md`:
 `Expense`, `Income`, `Purchase`, `Account`, `CreditCard`, `Cdt`,
-`Budget`/`BudgetItem`, `Debt`.
+`Budget`/`BudgetItem`, `Debt`, `SavingsGoal`/`SavingsFund` (spec-039; los gastos `ahorro` son aporte o retiro).
 
 ---
 

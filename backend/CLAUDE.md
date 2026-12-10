@@ -205,9 +205,10 @@ Todos siguen el mismo patrón CRUD base (`POST`, `GET` paginado, `GET /:id`, `PA
 |---------|-------------|-------|
 | `purchases` | — | `GET` acepta `?status=` |
 | `cdts` | `GET /cdts/active` | CDTs con `endDate >= hoy` |
-| `budgets` | `GET /budgets/monthly-summary?year=&month=` | `plannedTotal` + `executedTotal` + `variance` + `pendingPlannedTotal` + `unplannedTotal` + `byType` + `cardTotals` (spec-035 — ya no `budgetTotal`/`expensesTotal`/`combinedTotal`) |
+| `budgets` | `GET /budgets/monthly-summary?year=&month=` | (spec-039: los retiros de ahorros quedan fuera de los totales y de `byType`, y se reportan en `savingsWithdrawals`) `plannedTotal` + `executedTotal` + `variance` + `pendingPlannedTotal` + `unplannedTotal` + `byType` + `cardTotals` (spec-035 — ya no `budgetTotal`/`expensesTotal`/`combinedTotal`) |
 | `budgets` | `DELETE /:id` | Borra el presupuesto **en cascada con todos sus gastos**, incluidos los ya ejecutados (spec-035); devuelve `{ executedExpensesRemoved, executedTotalRemoved }` |
 | `expenses` | `POST` / `PATCH /:id` | Aceptan `plannedAmount` y `budgetId` (spec-035); `amount`/`date` pasan a opcionales — ver "Expense" abajo |
+| `savings` | `GET /savings/summary`, `PATCH /savings/fund`, `GET/POST/PATCH/DELETE /savings/goals[/:id]`, `POST /savings/goals/:id/purchase`, `POST /savings/goals/:id/cancel` | Ahorros (spec-039): saldos, fondo general y metas de compra; ver "Ahorros y metas" abajo |
 | `debts` | `POST /:id/pay-off`, `POST /:id/sync-budget-items` | Pago total anticipado y sincronización del calendario de cuotas (ver lógica de negocio abajo) |
 
 `debts` sí tiene `PATCH /:id` y `DELETE /:id` a nivel REST (usados por el frontend en `/finances/debts`), pero **no están expuestos como tools MCP** — el agente de finanzas no puede editar ni eliminar deudas. El antiguo `POST /:id/pay` (pago de cuota individual) ya no existe (spec-026).
@@ -239,7 +240,7 @@ src/
 │   └── recurrence-scheduler.service.ts   Cron diario: genera instancias del día siguiente
 │
 ├── finances/
-│   ├── entities/                  expense, income, purchase, account, credit-card, cdt, budget, budget-item, debt
+│   ├── entities/                  expense, income, purchase, account, credit-card, cdt, budget, debt, savings-goal, savings-fund
 │   ├── dto/                       create-*.dto.ts / update-*.dto.ts por entidad + query DTOs
 │   ├── expenses.service.ts / .controller.ts
 │   ├── incomes.service.ts / .controller.ts
@@ -249,6 +250,9 @@ src/
 │   ├── cdts.service.ts / .controller.ts
 │   ├── budgets.service.ts / .controller.ts    incluye items y getMonthlySummary
 │   ├── debts.service.ts / .controller.ts      calendario de cuotas en presupuestos, pago total (spec-026)
+│   ├── savings.service.ts / .controller.ts          saldos y fondo general (spec-039)
+│   ├── savings-goals.service.ts / .controller.ts    metas de ahorro y sus aportes materializados (spec-039)
+│   ├── savings-balance.util.ts / budget-calendar.util.ts   funciones puras y helper de presupuestos compartido con deudas
 │   └── finances.module.ts
 │
 ├── mcp/
@@ -281,7 +285,8 @@ src/
     ├── 1787100000000-UnifyBudgetItemsIntoExpenses.ts       spec-035: fusiona budget_items en expenses, elimina la tabla
     ├── 1787100000001-AddModeToActivities.ts                spec-036: enum `activities_mode_enum` + columna `mode` nullable, sin backfill
     ├── 1787100000002-AddTrabajoToExpenseType.ts            spec-037: amplía `expenses_type_enum` con `trabajo`, sin backfill
-    └── 1787100000003-AddPaymentDateToExpenses.ts           spec-038: columna `expenses.paymentDate` (date, nullable), sin backfill
+    ├── 1787100000003-AddPaymentDateToExpenses.ts           spec-038: columna `expenses.paymentDate` (date, nullable), sin backfill
+    └── 1787100000004-AddSavingsAndGoals.ts                 spec-039: `expenses.savingsMovement`/`savingsGoalId`, tablas `savings_goals` y `savings_fund`, backfill `ahorro` → `aporte`
 ```
 
 ### Entidades
@@ -345,7 +350,9 @@ src/
 | `budget` | FK → `budgets` | nullable, `onDelete: CASCADE` — presupuesto al que pertenece (spec-035) |
 | `creditCard` | FK → `credit_cards` | nullable, `onDelete: SET NULL` |
 | `debt` | FK → `debts` | nullable, `onDelete: CASCADE` — cuota de deuda materializada (heredado de `BudgetItem`, spec-026) |
-| `installmentNumber` | `int` | nullable — heredado de `BudgetItem` |
+| `installmentNumber` | `int` | nullable — heredado de `BudgetItem`; también numera los aportes de una meta (spec-039) |
+| `savingsMovement` | `enum` | `aporte \| retiro`, nullable — solo `type = ahorro` (spec-039, `CHK_expenses_savings_movement`) |
+| `savingsGoal` | FK → `savings_goals` | nullable, `onDelete: SET NULL`, solo `type = ahorro` (`CHK_expenses_savings_goal_type`) |
 | `createdAt` / `updatedAt` | `timestamp` (sin zona) | auto — ver nota al pie |
 
 Invariantes en DB (`CHK_expenses_has_amount`, `CHK_expenses_amount_date_together`):
@@ -468,6 +475,24 @@ deriva, para uso de la UI.
 Las cuotas de deuda se materializan como `Expense` (`debt` + `installmentNumber`,
 heredados de `BudgetItem` en spec-035) — ver `Expense` arriba.
 
+#### SavingsGoal (`savings_goals`) y SavingsFund (`savings_fund`) — spec-039
+
+| Campo | Tipo DB | Notas |
+|-------|---------|-------|
+| `id` | `uuid` PK | generado |
+| `name` | `varchar(255)` | requerido |
+| `targetAmount` | `decimal(12,2)` | > 0 |
+| `totalMonths` | `int` | 1–120 |
+| `startMonth` / `startYear` | `int` | mes del primer aporte |
+| `status` | `enum` | `activa \| completada \| cancelada` |
+| `purchaseId` | FK → `purchases` | nullable, `onDelete: SET NULL`; índice único parcial `UQ_savings_goals_active_purchase` (una meta activa por deseo) |
+| `notes`, `completedAt`, `cancelledAt` | | nullable |
+
+`savings_fund` es un **singleton** (`id = 1`, CHECK) con `initialBalance` y
+`initialBalanceDate`; la migración siembra la fila. Los saldos (`balance`,
+`projectedBalance`, `progressPct`, `nextContribution`…) **no son columnas**:
+se derivan en cada lectura con `savings-balance.util.ts`.
+
 ### Nota sobre los tipos de fecha
 
 Verificado contra la base de producción (2026-09-05). No todas las columnas
@@ -508,6 +533,8 @@ PurchaseStore:        amazon | temu | mercadolibre | otra
 PurchaseStatus:       pendiente | comprado | descartado
 AccountType:          corriente | ahorros | digital
 DebtStatus:           activa | pagada
+SavingsMovement:      aporte | retiro   (spec-039; solo en gastos `ahorro`)
+SavingsGoalStatus:    activa | completada | cancelada   (spec-039)
 ```
 
 Ubicación: `src/common/enums/`
@@ -616,6 +643,42 @@ Si se envía `parentId` en una actividad de tipo `reminder`, `sanitizeByType` lo
 - No existe pago de cuota individual — el antiguo `payInstallment()` /
   `POST /:id/pay` se eliminó por completo en spec-026.
 
+#### Ahorros y metas (`savings*.ts`, spec-039)
+
+- **Movimiento:** todo gasto `ahorro` es `aporte` (default; aumenta los
+  ahorros y cuenta como gasto del mes) o `retiro` (sale de ahorros; **no**
+  suma a `plannedTotal`/`executedTotal`/`variance`/`pendingPlannedTotal`/
+  `unplannedTotal`/`byType`, solo a `cardTotals` si se pagó con tarjeta, y se
+  reporta en `savingsWithdrawals`). `savingsMovement`/`savingsGoalId` con otro
+  tipo → 400; cambiar el tipo de un `ahorro` limpia ambos.
+- **Saldos:** `totalBalance` = saldo inicial + aportes ejecutados − retiros
+  ejecutados (todos los `ahorro`); `balance(meta)` = lo mismo sobre sus
+  movimientos; `earmarkedBalance` = Σ saldo de metas **activas**;
+  `fund.balance` = total − apartado. Solo cuentan movimientos ejecutados
+  (`amount`); los proyectados usan `amount ?? plannedAmount`.
+- **Calendario:** `create` materializa N aportes planeados `"Aporte k/N —
+  <nombre>"` (`installmentNumber` reutilizado, índice único
+  `UQ_expenses_goal_contribution`), creando los presupuestos que falten
+  (`findOrCreateBudget`, compartido con deudas). El último aporte absorbe el
+  redondeo: la suma es exactamente el objetivo.
+- **Aporte materializado** (meta + `installmentNumber`): no se puede cambiar
+  `type`, `savingsMovement` ni `savingsGoalId` (400); monto, fechas y
+  ejecución sí.
+- `update`: si cambia objetivo/calendario redistribuye lo que falta
+  (objetivo − aportes de meses ≤ actual) entre los meses futuros (400 si no
+  quedan); un cambio de nombre/`totalMonths` reescribe la descripción de todos
+  los aportes. `remove`: los aportes de meses ≤ actual y los retiros quedan
+  desasociados (pasan al fondo), los futuros sin ejecutar se borran.
+- `purchase`: crea **un** retiro ejecutado vinculado, borra los aportes sin
+  ejecutar del mes en curso en adelante, marca `completada` y el deseo
+  vinculado `comprado`; `fundAdjustment` = saldo de la meta − monto real
+  (positivo: sobrante al fondo; negativo: faltante cubierto por el fondo).
+  `cancel` borra esos mismos aportes y marca `cancelada`. Ambas son 400 si la
+  meta no está activa.
+- `budgets.duplicate()` no copia los movimientos con meta y conserva
+  `savingsMovement` en el resto; `expenses.duplicate()` copia el movimiento
+  pero no la meta ni `installmentNumber`.
+
 #### Presupuestos (`budgets.service.ts`, rediseñado en spec-035)
 
 > spec-038: `GET /budgets/:id` devuelve `expenses` ordenados por
@@ -708,17 +771,19 @@ tools MCP para agentes de IA. Cada request crea un `McpServer` nuevo
 | `create_recurring_activity` | Crea plantilla de actividad recurrente |
 | `get_activity_instances` | Instancias generadas por una plantilla |
 | `cancel_future_instances` | Cancela instancias futuras pendientes de una plantilla |
-| `list_expenses` / `get_expense` / `create_expense` / `update_expense` / `delete_expense` | CRUD de gastos. `create_expense`/`update_expense` aceptan `plannedAmount`, `budgetId` y `creditCardId` (spec-035) y `paymentDate` (spec-038: fecha planeada de pago, distinta de `date`; `null` la borra en update); `amount`/`date` opcionales, con `.refine()` de consistencia — ver "Presupuestos" arriba |
-| `duplicate_expense` | Duplica un gasto individual a otro mes/año tal cual (amount/date/paymentDate incluidos si el origen los tenía, desplazados) — asimetría deliberada con `duplicate_budget` |
+| `list_expenses` / `get_expense` / `create_expense` / `update_expense` / `delete_expense` | CRUD de gastos. `create_expense`/`update_expense` aceptan `plannedAmount`, `budgetId` y `creditCardId` (spec-035) y `paymentDate` (spec-038: fecha planeada de pago, distinta de `date`; `null` la borra en update) y `savingsMovement` (`aporte`/`retiro`) + `savingsGoalId` (spec-039; `null` desvincula en update; aportes materializados bloqueados); `list_expenses` filtra además por `type`, `savingsMovement` y `savingsGoalId` (spec-039); `amount`/`date` opcionales, con `.refine()` de consistencia — ver "Presupuestos" arriba |
+| `duplicate_expense` | Duplica un gasto individual a otro mes/año tal cual (amount/date/paymentDate incluidos si el origen los tenía, desplazados; copia `savingsMovement`, no `savingsGoalId`) — asimetría deliberada con `duplicate_budget` |
 | `list_incomes` / `get_income` / `create_income` / `update_income` / `delete_income` | CRUD de ingresos |
 | `list_purchases` / `get_purchase` / `create_purchase` / `update_purchase` / `delete_purchase` | CRUD de lista de deseos |
 | `list_accounts` / `get_account` / `create_account` / `update_account` / `delete_account` | CRUD de cuentas |
 | `list_credit_cards` / `get_credit_card` / `create_credit_card` / `update_credit_card` / `delete_credit_card` | CRUD de tarjetas de crédito |
 | `list_cdts` / `get_cdt` / `get_active_cdts` / `create_cdt` / `update_cdt` / `delete_cdt` | CRUD de CDTs + consulta de activos |
-| `list_budgets` / `get_budget` / `create_budget` / `update_budget` / `delete_budget` | CRUD de presupuestos. `create_budget` ya no acepta `items` anidados (nace vacío, spec-035); `get_budget` devuelve `expenses`/`byType` en vez de `items`/`typeSummary`, con `expenses` ordenados y `previousBudget`/`nextBudget` (spec-038); `delete_budget` borra en cascada todos los gastos, incluidos ejecutados |
-| `get_monthly_expense_summary` | Contrato rediseñado en spec-035: `plannedTotal`/`executedTotal`/`variance`/`pendingPlannedTotal`/`unplannedTotal`/`byType`/`cardTotals` — ya no `budgetTotal`/`expensesTotal`/`combinedTotal` |
-| `duplicate_budget` | Duplica un presupuesto: copia **solo el plan** de sus gastos (spec-035) + todos los ingresos, con desplazamiento y clamp de fechas, a otro mes/año; 409 si el destino ya tiene presupuesto |
+| `list_budgets` / `get_budget` / `create_budget` / `update_budget` / `delete_budget` | CRUD de presupuestos. `create_budget` ya no acepta `items` anidados (nace vacío, spec-035); `get_budget` devuelve `expenses`/`byType` en vez de `items`/`typeSummary`, con `expenses` ordenados y `previousBudget`/`nextBudget` (spec-038); `delete_budget` borra en cascada todos los gastos, incluidos ejecutados y los aportes de meta del mes; `get_budget` devuelve además `savingsWithdrawals` y excluye los retiros de totales/`byType` (spec-039) |
+| `get_monthly_expense_summary` | Contrato rediseñado en spec-035: `plannedTotal`/`executedTotal`/`variance`/`pendingPlannedTotal`/`unplannedTotal`/`byType`/`cardTotals` — ya no `budgetTotal`/`expensesTotal`/`combinedTotal`; spec-039: añade `savingsWithdrawals` y excluye los retiros de totales/`byType` |
+| `duplicate_budget` | Duplica un presupuesto: copia **solo el plan** de sus gastos (spec-035) + todos los ingresos, con desplazamiento y clamp de fechas, a otro mes/año; 409 si el destino ya tiene presupuesto; no copia aportes de meta y conserva `savingsMovement` (spec-039) |
 | `list_debts` / `create_debt` / `pay_debt_full` | Deudas — `create_debt` materializa automáticamente las cuotas en presupuestos; `pay_debt_full` reemplaza al antiguo pago de cuota individual (eliminado en spec-026). **Sin** `update_debt` ni `delete_debt` (solo disponibles vía REST) |
+| `get_savings_summary` / `update_savings_fund` | Ahorros (spec-039): resumen de saldos (fondo general, apartado en metas, total y proyecciones) y ajuste del saldo inicial del fondo |
+| `list_savings_goals` / `get_savings_goal` / `create_savings_goal` / `update_savings_goal` / `purchase_savings_goal` / `cancel_savings_goal` | Metas de ahorro (spec-039): `create_savings_goal` materializa los aportes mensuales; `purchase_savings_goal` crea el retiro, completa la meta y marca el deseo `comprado`; `cancel_savings_goal` devuelve el saldo al fondo. **No existe `delete_savings_goal`** (solo REST/UI, mínimo privilegio como `delete_debt`). Los errores de servicio llegan con `isError: true` |
 
 Reglas de gestión de MCPs, criterios para agregar tools nuevas y estructura de
 los system prompts: ver sección "MCPs del proyecto" en el `CLAUDE.md` raíz.
@@ -788,6 +853,7 @@ Ver "Acciones prohibidas" del `CLAUDE.md` raíz — aplican sin cambios aquí.
 | `src/finances/finances.module.ts` | Módulo de finanzas (8 subdominios) |
 | `src/finances/debts.service.ts` | Calendario de cuotas materializado en presupuestos, pago total y sincronización (spec-026) |
 | `src/finances/budgets.service.ts` | Presupuestos, ítems y resumen mensual combinado |
+| `src/finances/savings.service.ts` / `savings-goals.service.ts` | Saldos, fondo general y metas de ahorro (spec-039) |
 | `src/mcp/mcp.service.ts` | Definición de tools MCP |
 | `src/common/interceptors/transform.interceptor.ts` | Wrapper de respuestas |
 | `src/common/filters/http-exception.filter.ts` | Formato de errores |

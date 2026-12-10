@@ -217,6 +217,8 @@ Pages
 | `/finances/budgets` | `BudgetsView` | Presupuestos |
 | `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto — botones anterior/siguiente (spec-038, vienen en `previousBudget`/`nextBudget`), gastos ordenados por el backend, columnas "Fecha de pago" y "Fecha ejecución", resaltado ≈1,5 s de la fila guardada; el wrapper usa `key={id}` para reiniciar el estado local al cambiar de presupuesto |
 | `/finances/debts` | `DebtsView` | Deudas |
+| `/finances/savings` | `SavingsView` | Ahorros (spec-039) — saldo total / fondo general / apartado en metas / proyectado, editor del saldo inicial, metas activas (completadas y canceladas colapsables) y movimientos del fondo del mes |
+| `/finances/savings/goals/:id` | `SavingsGoalDetailView` | Detalle de meta (spec-039) — progreso, calendario de aportes, otros movimientos y acciones Editar / Registrar compra / Cancelar / Eliminar |
 
 Todas las rutas están dentro de `<MainLayout>` (sidebar + navbar). Las rutas
 `/finances/*` están envueltas además en un layout que oculta la sección en
@@ -240,6 +242,8 @@ PurchasePriority:     'alta' | 'media' | 'baja'
 PurchaseStore:        'amazon' | 'temu' | 'mercadolibre' | 'otra'
 PurchaseStatus:       'pendiente' | 'comprado' | 'descartado'
 DebtStatus:           'activa' | 'pagada'
+SavingsMovement:      'aporte' | 'retiro'   (spec-039; solo con ExpenseType 'ahorro')
+SavingsGoalStatus:    'activa' | 'completada' | 'cancelada'   (spec-039)
 ```
 
 #### Interfaces principales
@@ -276,6 +280,9 @@ reproducirlo aquí para evitar que ambos se desincronicen. Desde spec-035 no
 existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
 `plannedAmount` + `budgetId` (ver `Expense`, que ahora también incluye
 `plannedAmount`, `budget`, `debt`, `installmentNumber` y `executionStatus`).
+Desde spec-039 `Expense` suma `savingsMovement` y `savingsGoal: {id,name}|null`;
+`Budget`/`MonthlySummary` suman `savingsWithdrawals`; y existen `SavingsSummary`,
+`SavingsFund`, `SavingsGoal`, `SavingsGoalDetail` y sus DTOs.
 
 ---
 
@@ -313,6 +320,35 @@ existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
   agrega un gasto planeado a un presupuesto — crea un `Expense` con
   `plannedAmount` + `budgetId`, sin `amount`/`date`. Desde spec-038 incluye
   un campo opcional "Fecha de pago" (`paymentDate`; vacío → `undefined`).
+- **Ahorros (spec-039):**
+  - `SavingsGoalCard` (tarjeta enlazada al detalle), `SavingsGoalForm`
+    (RHF + Zod; `mode='create'` con `purchase?` para precargar desde un deseo,
+    `mode='edit'` que envía solo los campos modificados),
+    `SavingsGoalPurchaseForm` (muestra el saldo de la meta y el ajuste estimado
+    al fondo = saldo − monto real), `SavingsFundForm` (saldo inicial ≥ 0 y fecha),
+    `SavingsMovementBadge` (chip aporte ↑ / retiro ↓, ver `DESIGN.md`).
+  - `ExpenseForm`/`PlannedExpenseForm`: con tipo `ahorro` muestran el selector
+    Aporte/Retiro y la meta activa opcional; ambos se limpian al salir de `ahorro`.
+  - `ExpenseCard` y `BudgetDetailView`: badge de movimiento y "Meta: <nombre>";
+    en la edición inline el tipo y el movimiento se bloquean en un aporte
+    materializado (`isMaterializedContribution` en `lib/savings.ts`, regla T3).
+  - `BudgetDetailView`: bloque "A sacar de ahorros este mes" (planeado /
+    ejecutado / pendiente) solo si `savingsWithdrawals.count > 0`; los retiros no
+    entran en los totales. `BudgetsView`: la advertencia de borrado menciona los
+    aportes de meta.
+  - `PurchaseCard`/`PurchasesView`: acción "Crear meta" (deseo `pendiente` sin
+    meta activa) y chip "Meta: <nombre>" vía mapa `purchaseId → meta` con
+    `useSavingsGoals()` (T6).
+- **Hooks y servicios de ahorros:** `services/finances/savings.service.ts` y
+  `savings-goals.service.ts` (normalizan decimales con `Number()`),
+  `hooks/finances/useSavings.ts` (`['savings','summary']`) y
+  `useSavingsGoals.ts` (`['savings','goals',status ?? 'all']` / `['savings','goals',id]`).
+  Las mutations de metas invalidan `['savings']`, `['budgets']` y `['expenses']`
+  (`purchase` además `['purchases']`); las de `useExpenses`, `useDeleteBudget` y
+  `useDuplicateBudget` también invalidan `['savings']`. `useExpenses` acepta los
+  filtros `type`, `savingsMovement` y `savingsGoalId`.
+- `lib/savings.ts`: meses, formato COP (hasta 2 decimales), etiquetas/colores de
+  estado de meta y `isMaterializedContribution`.
 
 ---
 
@@ -394,4 +430,5 @@ Ver "Acciones prohibidas" del `CLAUDE.md` raíz — aplican sin cambios aquí.
 | `src/hooks/useActivities.ts` | React Query hooks — actividades |
 | `src/hooks/useProjects.ts` | React Query hooks — proyectos |
 | `src/hooks/finances/*.ts` | React Query hooks por recurso financiero |
+| `src/lib/savings.ts` | Utilidades compartidas de ahorros (spec-039) |
 | `src/index.css` | Tokens de diseño Tailwind v4 + dark mode |

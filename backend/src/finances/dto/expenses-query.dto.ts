@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +11,8 @@ import {
   Min,
 } from 'class-validator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ExpenseType } from '../../common/enums/expense-type.enum';
+import { SavingsMovement } from '../../common/enums/savings-movement.enum';
 
 export class ExpensesQueryDto extends PaginationDto {
   // spec-035: el mes/año lo determina ahora el presupuesto del gasto, no
@@ -64,4 +67,19 @@ export class ExpensesQueryDto extends PaginationDto {
   @IsString()
   @IsOptional()
   search?: string;
+
+  @ApiPropertyOptional({ enum: ExpenseType })
+  @IsEnum(ExpenseType)
+  @IsOptional()
+  type?: ExpenseType;
+
+  @ApiPropertyOptional({ enum: SavingsMovement })
+  @IsEnum(SavingsMovement)
+  @IsOptional()
+  savingsMovement?: SavingsMovement;
+
+  @ApiPropertyOptional({ example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479' })
+  @IsUUID()
+  @IsOptional()
+  savingsGoalId?: string;
 }

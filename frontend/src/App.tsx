@@ -20,6 +20,8 @@ import CdtsView from './pages/finances/CdtsView';
 import BudgetsView from './pages/finances/BudgetsView';
 import BudgetDetailView from './pages/finances/BudgetDetailView';
 import DebtsView from './pages/finances/DebtsView';
+import SavingsView from './pages/finances/SavingsView';
+import SavingsGoalDetailView from './pages/finances/SavingsGoalDetailView';
 
 function FinancesLayout() {
   return (
@@ -72,6 +74,8 @@ export default function App() {
             <Route path="finances/budgets" element={<BudgetsView />} />
             <Route path="finances/budgets/:id" element={<BudgetDetailView />} />
             <Route path="finances/debts" element={<DebtsView />} />
+            <Route path="finances/savings" element={<SavingsView />} />
+            <Route path="finances/savings/goals/:id" element={<SavingsGoalDetailView />} />
           </Route>
         </Route>
       </Route>

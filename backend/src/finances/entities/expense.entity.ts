@@ -13,6 +13,8 @@ import { ExpenseType } from '../../common/enums/expense-type.enum';
 import { CreditCard } from './credit-card.entity';
 import { Budget } from './budget.entity';
 import { Debt } from './debt.entity';
+import { SavingsGoal } from './savings-goal.entity';
+import { SavingsMovement } from '../../common/enums/savings-movement.enum';
 
 // spec-035: Expense absorbe a BudgetItem — una sola entidad para gastos
 // planeados (`plannedAmount`) y ejecutados (`amount` + `date`), que pueden
@@ -23,6 +25,11 @@ import { Debt } from './debt.entity';
   unique: true,
   where: '"debtId" IS NOT NULL',
 })
+@Index('UQ_expenses_goal_contribution', ['savingsGoal', 'installmentNumber'], {
+  unique: true,
+  where: '"savingsGoalId" IS NOT NULL AND "installmentNumber" IS NOT NULL',
+})
+@Index('IDX_expenses_savingsGoalId', ['savingsGoal'])
 @Index('IDX_expenses_budgetId', ['budget'])
 @Check(
   'CHK_expenses_has_amount',
@@ -31,6 +38,14 @@ import { Debt } from './debt.entity';
 @Check(
   'CHK_expenses_amount_date_together',
   '("amount" IS NULL) = ("date" IS NULL)',
+)
+@Check(
+  'CHK_expenses_savings_movement',
+  `("type" = 'ahorro') = ("savingsMovement" IS NOT NULL)`,
+)
+@Check(
+  'CHK_expenses_savings_goal_type',
+  `"savingsGoalId" IS NULL OR "type" = 'ahorro'`,
 )
 export class Expense {
   @PrimaryGeneratedColumn('uuid')
@@ -81,6 +96,21 @@ export class Expense {
 
   @Column({ type: 'int', nullable: true })
   installmentNumber: number | null;
+
+  // spec-039: aporte (aumenta ahorros) o retiro (sale de ahorros). Solo para
+  // type = ahorro; null en el resto (CHK_expenses_savings_movement).
+  @Column({
+    type: 'enum',
+    enum: SavingsMovement,
+    nullable: true,
+  })
+  savingsMovement: SavingsMovement | null;
+
+  // spec-039: meta de ahorro a la que pertenece el movimiento. Un aporte
+  // materializado lleva además `installmentNumber` (T1).
+  @ManyToOne(() => SavingsGoal, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'savingsGoalId' })
+  savingsGoal: SavingsGoal | null;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -370,3 +370,26 @@
   de la primera página y fallan (44/46 al correr `e2e-035` contra Neon, 2026-12-09).
   Sin confirmar contra una base limpia; si el diagnóstico es correcto, pasar
   `limit=100` en esas consultas.
+
+## spec-039 — Ahorros y metas (fuera de alcance)
+
+- `sync-contributions` idempotente para metas (equivalente a
+  `sync-budget-items` de deudas): recrear aportes futuros borrados a mano.
+- Reabrir metas completadas o canceladas.
+- Aportes extraordinarios con regeneración automática del calendario.
+- Completar una meta automáticamente al alcanzar el objetivo (hoy sigue
+  `activa` hasta registrar la compra o cancelarla).
+- Vincular el ahorro a una `Account` real.
+- Varios bolsillos libres además del fondo general.
+- Exponer `delete_savings_goal` en el MCP (hoy solo REST/UI, como `delete_debt`).
+- Corregir en el `CLAUDE.md` raíz la plantilla del nombre e2e
+  (`e2e-NNN-slug.spec.ts`): Jest solo ejecuta `*.e2e-spec.ts`.
+- e2e 039, AC-6 "una meta activa aparta su saldo ejecutado": un 404 aislado en
+  `POST /finances/savings/goals` (2026-12-09, contra Neon) que no se reprodujo.
+  Si reaparece, imprimir el cuerpo de la respuesta.
+- Faltan casos e2e de la 039 para las guardas de la revisión: 400 al cambiar
+  `budgetId` de un aporte materializado; 400 ante `null` en un campo no nulable
+  de `PATCH /finances/savings/goals/:id`; `purchase` no marca `comprado` un deseo
+  que ya no está `pendiente`.
+- Al reducir `totalMonths` con un aporte adelantado fuera del calendario nuevo,
+  se conserva con descripción "Aporte k/N" con k > N.

@@ -12,21 +12,7 @@ import { CreateDebtDto } from './dto/create-debt.dto';
 import { UpdateDebtDto } from './dto/update-debt.dto';
 import { DebtStatus } from '../common/enums/debt-status.enum';
 import { ExpenseType } from '../common/enums/expense-type.enum';
-
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
+import { autoBudgetName, findOrCreateBudget } from './budget-calendar.util';
 
 const CALENDAR_FIELDS = [
   'installmentValue',
@@ -249,7 +235,7 @@ export class DebtsService {
       );
 
       for (const entry of schedule) {
-        const budget = await this.findOrCreateBudget(
+        const budget = await findOrCreateBudget(
           manager,
           entry.year,
           entry.month,
@@ -310,7 +296,7 @@ export class DebtsService {
           isFutureMonth(entry.year, entry.month),
         );
         for (const entry of futureEntries) {
-          const budget = await this.findOrCreateBudget(
+          const budget = await findOrCreateBudget(
             manager,
             entry.year,
             entry.month,
@@ -505,7 +491,7 @@ export class DebtsService {
           (await (async () => {
             budgetsCreated++;
             const created = manager.create(Budget, {
-              name: this.autoBudgetName(entry.month, entry.year),
+              name: autoBudgetName(entry.month, entry.year),
               month: entry.month,
               year: entry.year,
             });
@@ -536,21 +522,6 @@ export class DebtsService {
 
   // ─── Helpers privados ────────────────────────────────────────────────────
 
-  private async findOrCreateBudget(
-    manager: EntityManager,
-    year: number,
-    month: number,
-  ): Promise<Budget> {
-    const existing = await manager.findOne(Budget, { where: { month, year } });
-    if (existing) return existing;
-    const created = manager.create(Budget, {
-      name: this.autoBudgetName(month, year),
-      month,
-      year,
-    });
-    return manager.save(created);
-  }
-
   private async findDebtExpenses(
     manager: EntityManager,
     debtId: string,
@@ -560,10 +531,6 @@ export class DebtsService {
       .innerJoinAndSelect('expense.budget', 'budget')
       .where('expense."debtId" = :debtId', { debtId })
       .getMany();
-  }
-
-  private autoBudgetName(month: number, year: number): string {
-    return `Presupuesto ${MONTH_NAMES_ES[month - 1]} ${year}`;
   }
 
   private installmentDescription(

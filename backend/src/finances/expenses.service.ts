@@ -8,6 +8,10 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Expense } from './entities/expense.entity';
 import { CreditCard } from './entities/credit-card.entity';
 import { Budget } from './entities/budget.entity';
+import { SavingsGoal } from './entities/savings-goal.entity';
+import { ExpenseType } from '../common/enums/expense-type.enum';
+import { SavingsMovement } from '../common/enums/savings-movement.enum';
+import { SavingsGoalStatus } from '../common/enums/savings-goal-status.enum';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpensesQueryDto } from './dto/expenses-query.dto';
@@ -29,6 +33,10 @@ export class ExpensesService {
     this.assertConsistent(dto.plannedAmount, dto.amount, dto.date);
 
     const expense = this.expensesRepository.create(dto);
+
+    const savings = await this.resolveSavingsFieldsForCreate(dto);
+    expense.savingsMovement = savings.savingsMovement;
+    expense.savingsGoal = savings.savingsGoal;
 
     if (dto.creditCardId) {
       const creditCard = await this.creditCardsRepository.findOneBy({
@@ -62,12 +70,16 @@ export class ExpensesService {
     planned,
     executed,
     search,
+    type,
+    savingsMovement,
+    savingsGoalId,
   }: ExpensesQueryDto): Promise<Expense[]> {
     const qb = this.expensesRepository
       .createQueryBuilder('expense')
       .leftJoinAndSelect('expense.creditCard', 'creditCard')
       .leftJoinAndSelect('expense.budget', 'budget')
       .leftJoinAndSelect('expense.debt', 'debt')
+      .leftJoinAndSelect('expense.savingsGoal', 'savingsGoal')
       .orderBy('expense.date', 'DESC', 'NULLS LAST')
       .addOrderBy('expense.createdAt', 'DESC')
       .skip((page - 1) * limit)
@@ -81,13 +93,20 @@ export class ExpensesService {
     if (budgetId) qb.andWhere('expense.budgetId = :budgetId', { budgetId });
     if (planned) qb.andWhere('expense.amount IS NULL');
     if (executed) qb.andWhere('expense.amount IS NOT NULL');
+    if (type) qb.andWhere('expense.type = :type', { type });
+    if (savingsMovement)
+      qb.andWhere('expense.savingsMovement = :savingsMovement', {
+        savingsMovement,
+      });
+    if (savingsGoalId)
+      qb.andWhere('expense.savingsGoalId = :savingsGoalId', { savingsGoalId });
     if (search)
       qb.andWhere('expense.description ILIKE :search', {
         search: `%${search.trim()}%`,
       });
 
     const expenses = await qb.getMany();
-    return expenses.map((e) => withExecutionStatus(e));
+    return expenses.map((e) => this.slimSavingsGoal(withExecutionStatus(e)));
   }
 
   async findOne(id: string): Promise<Expense> {
@@ -96,10 +115,11 @@ export class ExpensesService {
       .leftJoinAndSelect('expense.creditCard', 'creditCard')
       .leftJoinAndSelect('expense.budget', 'budget')
       .leftJoinAndSelect('expense.debt', 'debt')
+      .leftJoinAndSelect('expense.savingsGoal', 'savingsGoal')
       .where('expense.id = :id', { id })
       .getOne();
     if (!expense) throw new NotFoundException(`Expense ${id} not found`);
-    return withExecutionStatus(expense);
+    return this.slimSavingsGoal(withExecutionStatus(expense));
   }
 
   async update(id: string, dto: UpdateExpenseDto): Promise<Expense> {
@@ -117,6 +137,10 @@ export class ExpensesService {
       resultingAmount ?? undefined,
       resultingDate ?? undefined,
     );
+
+    const savings = await this.resolveSavingsFieldsForUpdate(expense, dto);
+    expense.savingsMovement = savings.savingsMovement;
+    expense.savingsGoal = savings.savingsGoal;
 
     if (dto.creditCardId !== undefined) {
       if (dto.creditCardId) {
@@ -144,7 +168,13 @@ export class ExpensesService {
       expense.budget = dto.date ? await this.findBudgetForDate(dto.date) : null;
     }
 
-    const { budgetId: _budgetId, creditCardId: _creditCardId, ...rest } = dto;
+    const {
+      budgetId: _budgetId,
+      creditCardId: _creditCardId,
+      savingsMovement: _savingsMovement,
+      savingsGoalId: _savingsGoalId,
+      ...rest
+    } = dto;
     // spec-038: los campos redeclarados en el DTO (paymentDate) llegan como
     // `undefined` explícito cuando no se envían; copiarlos los borraría.
     Object.assign(
@@ -194,6 +224,9 @@ export class ExpensesService {
       paymentDate: destPaymentDate,
       amount: sourceExpense.amount,
       type: sourceExpense.type,
+      // spec-039: conserva el movimiento (lo exige CHK_expenses_savings_movement);
+      // la meta y installmentNumber NO se copian.
+      savingsMovement: sourceExpense.savingsMovement,
       date: destDate,
       creditCard: sourceExpense.creditCard
         ? { id: sourceExpense.creditCard.id }
@@ -241,6 +274,127 @@ export class ExpensesService {
         { scopeYear: year, scopeMonth: month },
       );
     }
+  }
+
+  /**
+   * spec-039: valida y resuelve `savingsMovement` + meta al crear.
+   * Solo `type = ahorro` admite movimiento o meta; el movimiento por
+   * defecto es `aporte`; la meta debe existir y estar activa.
+   */
+  private async resolveSavingsFieldsForCreate(dto: CreateExpenseDto): Promise<{
+    savingsMovement: SavingsMovement | null;
+    savingsGoal: SavingsGoal | null;
+  }> {
+    if (dto.type !== ExpenseType.AHORRO) {
+      this.assertNoSavingsFields(dto.savingsMovement, dto.savingsGoalId);
+      return { savingsMovement: null, savingsGoal: null };
+    }
+    return {
+      savingsMovement: dto.savingsMovement ?? SavingsMovement.APORTE,
+      savingsGoal: dto.savingsGoalId
+        ? await this.getActiveGoalOrThrow(dto.savingsGoalId)
+        : null,
+    };
+  }
+
+  /**
+   * spec-039: resuelve los campos de ahorro al editar. Un aporte
+   * materializado (meta + installmentNumber) no puede cambiar `type`,
+   * `savingsMovement` ni `savingsGoalId` (T3); reenviar los mismos valores
+   * no falla. Si el tipo deja de ser `ahorro`, ambos campos se limpian.
+   */
+  private async resolveSavingsFieldsForUpdate(
+    expense: Expense,
+    dto: UpdateExpenseDto,
+  ): Promise<{
+    savingsMovement: SavingsMovement | null;
+    savingsGoal: SavingsGoal | null;
+  }> {
+    const resultingType = dto.type ?? expense.type;
+    const currentGoalId = expense.savingsGoal?.id ?? null;
+
+    const isMaterialized =
+      currentGoalId != null && expense.installmentNumber != null;
+    if (isMaterialized) {
+      const blocked =
+        (dto.type !== undefined && dto.type !== expense.type) ||
+        (dto.savingsMovement !== undefined &&
+          dto.savingsMovement !== expense.savingsMovement) ||
+        (dto.savingsGoalId !== undefined &&
+          dto.savingsGoalId !== currentGoalId) ||
+        (dto.budgetId !== undefined &&
+          dto.budgetId !== (expense.budget?.id ?? null));
+      if (blocked) {
+        throw new BadRequestException(
+          'Un aporte de meta no puede cambiar de tipo, de movimiento, de meta ni de presupuesto.',
+        );
+      }
+    }
+
+    if (resultingType !== ExpenseType.AHORRO) {
+      // `savingsGoalId: null` es un no-op válido; cualquier otro valor no.
+      this.assertNoSavingsFields(
+        dto.savingsMovement,
+        dto.savingsGoalId ?? undefined,
+      );
+      return { savingsMovement: null, savingsGoal: null };
+    }
+
+    const wasAhorro = expense.type === ExpenseType.AHORRO;
+    const savingsMovement =
+      dto.savingsMovement ??
+      (wasAhorro
+        ? (expense.savingsMovement ?? SavingsMovement.APORTE)
+        : SavingsMovement.APORTE);
+
+    let savingsGoal: SavingsGoal | null = wasAhorro
+      ? expense.savingsGoal
+      : null;
+    if (dto.savingsGoalId !== undefined) {
+      if (dto.savingsGoalId === null) {
+        savingsGoal = null;
+      } else if (dto.savingsGoalId !== currentGoalId) {
+        savingsGoal = await this.getActiveGoalOrThrow(dto.savingsGoalId);
+      }
+    }
+    return { savingsMovement, savingsGoal };
+  }
+
+  private assertNoSavingsFields(
+    savingsMovement: SavingsMovement | undefined,
+    savingsGoalId: string | undefined,
+  ): void {
+    if (savingsMovement !== undefined || savingsGoalId !== undefined) {
+      throw new BadRequestException(
+        'savingsMovement y savingsGoalId solo aplican a gastos de tipo ahorro.',
+      );
+    }
+  }
+
+  private async getActiveGoalOrThrow(goalId: string): Promise<SavingsGoal> {
+    // El manager del repositorio evita sumar una dependencia al módulo de
+    // gastos: solo se consulta cuando llega un savingsGoalId.
+    const goal = await this.expensesRepository.manager.findOneBy(SavingsGoal, {
+      id: goalId,
+    });
+    if (!goal) throw new NotFoundException(`SavingsGoal ${goalId} not found`);
+    if (goal.status !== SavingsGoalStatus.ACTIVE) {
+      throw new BadRequestException(
+        `SavingsGoal ${goalId} is not active; only active goals accept movements`,
+      );
+    }
+    return { id: goal.id, name: goal.name } as SavingsGoal;
+  }
+
+  /** spec-039: la respuesta expone solo `savingsGoal: { id, name }`. */
+  private slimSavingsGoal(expense: Expense): Expense {
+    if (expense.savingsGoal) {
+      expense.savingsGoal = {
+        id: expense.savingsGoal.id,
+        name: expense.savingsGoal.name,
+      } as SavingsGoal;
+    }
+    return expense;
   }
 
   private async findBudgetForDate(date: string): Promise<Budget | null> {

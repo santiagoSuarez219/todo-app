@@ -216,9 +216,14 @@ export default function BudgetsView() {
           toDelete
             ? (() => {
                 const { count, total } = executedStats(toDelete);
+                // spec-039: los aportes de meta del mes se borran en cascada (también los ejecutados) y bajan el saldo de la meta.
+                const goalCount = (toDelete.expenses ?? []).filter((e) => e.savingsGoal && e.savingsMovement === 'aporte').length;
+                const goalWarning = goalCount > 0
+                  ? ` Incluye ${goalCount} aporte${goalCount !== 1 ? 's' : ''} de meta de ahorro: se borran también (aunque estén ejecutados) y baja el saldo de la meta.`
+                  : ' Si tiene aportes de metas de ahorro, también se borran (aunque estén ejecutados) y baja el saldo de la meta.';
                 return count > 0
-                  ? `¿Eliminar "${toDelete.name}"? Se eliminarán en cascada todos sus gastos, incluidos ${count} ya ejecutado${count !== 1 ? 's' : ''} por un total de ${COP.format(total)}. Esta acción no se puede deshacer.`
-                  : `¿Eliminar "${toDelete.name}"? Se eliminarán también todos sus gastos planeados. Esta acción no se puede deshacer.`;
+                  ? `¿Eliminar "${toDelete.name}"? Se eliminarán en cascada todos sus gastos, incluidos ${count} ya ejecutado${count !== 1 ? 's' : ''} por un total de ${COP.format(total)}.${goalWarning} Esta acción no se puede deshacer.`
+                  : `¿Eliminar "${toDelete.name}"? Se eliminarán también todos sus gastos planeados.${goalWarning} Esta acción no se puede deshacer.`;
               })()
             : ''
         }

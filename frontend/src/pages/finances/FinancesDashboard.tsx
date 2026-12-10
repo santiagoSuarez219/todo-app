@@ -72,6 +72,14 @@ function DebtIcon() {
   );
 }
 
+function SavingsIcon() {
+  return (
+    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1-6 0H5.25A2.25 2.25 0 0 0 3 12m18 0v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6m18 0V9M3 12V9m18-3a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v3" />
+    </svg>
+  );
+}
+
 const SECTIONS: Section[] = [
   { label: 'Gastos', description: 'Registro de egresos por categoría', path: '/finances/expenses', icon: ExpenseIcon },
   { label: 'Ingresos', description: 'Seguimiento de entradas de dinero', path: '/finances/incomes', icon: IncomeIcon },
@@ -81,6 +89,7 @@ const SECTIONS: Section[] = [
   { label: 'CDTs', description: 'Certificados de depósito a término', path: '/finances/cdts', icon: CdtIcon },
   { label: 'Presupuestos', description: 'Planificación mensual de gastos', path: '/finances/budgets', icon: BudgetIcon },
   { label: 'Deudas', description: 'Seguimiento de deudas y cuotas', path: '/finances/debts', icon: DebtIcon },
+  { label: 'Ahorros', description: 'Fondo general y metas de compra', path: '/finances/savings', icon: SavingsIcon },
 ];
 
 export default function FinancesDashboard() {

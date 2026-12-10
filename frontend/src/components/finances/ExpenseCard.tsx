@@ -1,5 +1,7 @@
-import type { CreditCard, Expense, ExpenseType } from '../../types';
+import type { CreditCard, Expense, ExpenseType, SavingsMovement } from '../../types';
 import { ExpenseType as ExpenseTypeEnum } from '../../types';
+import { SavingsMovementBadge } from './SavingsMovementBadge';
+import { isMaterializedContribution } from '../../lib/savings';
 
 const TYPE_LABELS: Record<ExpenseType, string> = {
   basico: 'Básico',
@@ -80,6 +82,8 @@ interface EditState {
   date: string;
   type: ExpenseType;
   creditCardId: string;
+  /** spec-039: solo aplica con type 'ahorro'. */
+  savingsMovement: SavingsMovement;
 }
 
 interface Props {
@@ -114,6 +118,10 @@ export default function ExpenseCard({
   onDuplicate,
   isSaving,
 }: Props) {
+  // spec-039 (T3): en un aporte materializado de una meta no se puede cambiar
+  // el tipo ni el movimiento.
+  const locked = isMaterializedContribution(expense);
+
   if (isEditing) {
     // Ejecutado si amount+date tienen valor; planeado en caso contrario.
     // Registrar la ejecución de un planeado es simplemente llenar esos dos
@@ -181,8 +189,9 @@ export default function ExpenseCard({
             <select
               value={editState.type}
               onChange={(e) => onEditStateChange({ type: e.target.value as ExpenseType })}
-              className={inputCls}
-              disabled={isSaving}
+              className={`${inputCls} disabled:opacity-50 disabled:cursor-not-allowed`}
+              disabled={isSaving || locked}
+              title={locked ? 'Aporte de una meta: el tipo no se puede cambiar' : undefined}
             >
               {Object.values(ExpenseTypeEnum).map((t) => (
                 <option key={t} value={t}>
@@ -191,6 +200,21 @@ export default function ExpenseCard({
               ))}
             </select>
           </div>
+          {editState.type === ExpenseTypeEnum.AHORRO && (
+            <div>
+              <label className="block text-[10px] text-gray-400 dark:text-gray-500 mb-0.5">Movimiento</label>
+              <select
+                value={editState.savingsMovement}
+                onChange={(e) => onEditStateChange({ savingsMovement: e.target.value as SavingsMovement })}
+                className={`${inputCls} disabled:opacity-50 disabled:cursor-not-allowed`}
+                disabled={isSaving || locked}
+                title={locked ? 'Aporte de una meta: el movimiento no se puede cambiar' : undefined}
+              >
+                <option value="aporte">Aporte ↑</option>
+                <option value="retiro">Retiro ↓</option>
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-[10px] text-gray-400 dark:text-gray-500 mb-0.5">Tarjeta</label>
             <select
@@ -238,8 +262,8 @@ export default function ExpenseCard({
   const formattedDate = fmt(expense.date);
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between gap-4 hover:shadow-md transition-shadow">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 hover:shadow-md transition-shadow">
+      <div className="flex items-center gap-3 flex-1 min-w-48">
         <div className="min-w-0">
           <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{expense.description}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -248,10 +272,16 @@ export default function ExpenseCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${TYPE_COLORS[expense.type]}`}>
           {TYPE_LABELS[expense.type]}
         </span>
+        {expense.type === ExpenseTypeEnum.AHORRO && <SavingsMovementBadge movement={expense.savingsMovement} />}
+        {expense.savingsGoal && (
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+            Meta: {expense.savingsGoal.name}
+          </span>
+        )}
         {statusBadge(expense)}
         {expense.creditCard && (
           <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">

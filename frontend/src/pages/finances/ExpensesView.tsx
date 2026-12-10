@@ -9,7 +9,7 @@ import Modal from '../../components/Modal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import { SearchBar } from '../../components/SearchBar';
-import type { Expense, CreateExpenseDto, ExpenseType, UpdateExpenseDto, DuplicateExpenseDto } from '../../types';
+import type { Expense, CreateExpenseDto, ExpenseType, SavingsMovement, UpdateExpenseDto, DuplicateExpenseDto } from '../../types';
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -23,6 +23,7 @@ interface EditState {
   date: string;
   type: ExpenseType;
   creditCardId: string;
+  savingsMovement: SavingsMovement;
 }
 
 const EMPTY_EDIT_STATE: EditState = {
@@ -32,6 +33,7 @@ const EMPTY_EDIT_STATE: EditState = {
   date: '',
   type: 'basico' as ExpenseType,
   creditCardId: '',
+  savingsMovement: 'aporte' as SavingsMovement,
 };
 
 type StatusFilter = 'all' | 'planned' | 'executed';
@@ -95,6 +97,7 @@ export default function ExpensesView() {
       date: expense.date ?? '',
       type: expense.type,
       creditCardId: expense.creditCard?.id ?? '',
+      savingsMovement: expense.savingsMovement ?? 'aporte',
     });
   }
 
@@ -112,6 +115,14 @@ export default function ExpensesView() {
     const newDate = editState.date || undefined;
     if (newDate !== (expense.date ?? undefined)) dto.date = newDate;
     if (editState.type !== expense.type) dto.type = editState.type;
+    // spec-039: el movimiento solo aplica con tipo ahorro; si el tipo cambia a
+    // ahorro se envía el elegido (el backend usaría aporte por defecto).
+    if (
+      editState.type === 'ahorro' &&
+      (editState.type !== expense.type || editState.savingsMovement !== (expense.savingsMovement ?? 'aporte'))
+    ) {
+      dto.savingsMovement = editState.savingsMovement;
+    }
     if ((editState.creditCardId || undefined) !== (expense.creditCard?.id || undefined)) {
       dto.creditCardId = editState.creditCardId || null;
     }
