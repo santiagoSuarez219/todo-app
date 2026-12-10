@@ -6,6 +6,7 @@ import { ExpenseType, SavingsMovement, type CreateExpenseDto, type Expense } fro
 import { useCreditCards } from '../../hooks/finances/useCreditCards';
 import { useSavingsGoals } from '../../hooks/finances/useSavingsGoals';
 import { isMaterializedContribution } from '../../lib/savings';
+import { MONTHS, defaultDateForPeriod, isOutsidePeriod, todayDateOnly, type BudgetPeriod } from '../../lib/budgetPeriod';
 
 // spec-035: amount/date dejan de ser obligatorios — un gasto puede nacer
 // solo planeado (plannedAmount, sin ejecutar). La consistencia (al menos
@@ -59,12 +60,16 @@ const labelCls = 'block text-xs font-medium text-gray-700 dark:text-gray-300 mb-
 
 interface Props {
   initial?: Expense;
+  /** spec-040 (T1): presupuesto al que se registra el gasto, mande lo que mande la fecha. */
+  budgetId?: string;
+  /** Mes de ese presupuesto: precarga la fecha y avisa si cae fuera. */
+  period?: BudgetPeriod;
   onSubmit: (dto: CreateExpenseDto) => Promise<void>;
   onCancel: () => void;
   loading?: boolean;
 }
 
-export default function ExpenseForm({ initial, onSubmit, onCancel, loading }: Props) {
+export default function ExpenseForm({ initial, budgetId, period, onSubmit, onCancel, loading }: Props) {
   const { data: creditCards = [] } = useCreditCards();
   const { data: activeGoals = [] } = useSavingsGoals('activa');
   const [executed, setExecuted] = useState(initial ? initial.amount != null : true);
@@ -76,7 +81,7 @@ export default function ExpenseForm({ initial, onSubmit, onCancel, loading }: Pr
       description: initial?.description ?? '',
       executed,
       amount: initial?.amount ?? undefined,
-      date: initial?.date ?? new Date().toISOString().slice(0, 10),
+      date: initial?.date ?? (period ? defaultDateForPeriod(period) : todayDateOnly()),
       plannedAmount: initial?.plannedAmount ?? undefined,
       type: initial?.type ?? ExpenseType.BASICO,
       creditCardId: initial?.creditCard?.id ?? '',
@@ -87,6 +92,7 @@ export default function ExpenseForm({ initial, onSubmit, onCancel, loading }: Pr
 
   const type = useWatch({ control, name: 'type' });
   const isSavings = type === ExpenseType.AHORRO;
+  const date = useWatch({ control, name: 'date' });
   const typeField = register('type');
 
   const handleFormSubmit = async (values: FormValues) => {
@@ -96,6 +102,7 @@ export default function ExpenseForm({ initial, onSubmit, onCancel, loading }: Pr
       amount: values.executed ? values.amount : undefined,
       date: values.executed ? values.date : undefined,
       plannedAmount: values.plannedAmount,
+      budgetId,
       creditCardId: values.creditCardId || null,
       ...(values.type === ExpenseType.AHORRO
         ? {
@@ -147,6 +154,12 @@ export default function ExpenseForm({ initial, onSubmit, onCancel, loading }: Pr
             Queda como planeado, sin ejecutar, hasta que registres el pago real.
           </p>
         </div>
+      )}
+
+      {executed && period && date && isOutsidePeriod(date, period) && (
+        <p role="status" className="text-xs text-yellow-700 dark:text-yellow-400">
+          La fecha cae fuera de {MONTHS[period.month - 1]} {period.year}: el gasto quedará igualmente en este presupuesto.
+        </p>
       )}
 
       <div>

@@ -1,7 +1,8 @@
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { IncomeType, type CreateIncomeDto, type Income } from '../../types';
+import { MONTHS, defaultDateForPeriod, isOutsidePeriod, todayDateOnly, type BudgetPeriod } from '../../lib/budgetPeriod';
 
 const schema = z.object({
   description: z.string().min(1, 'La descripción es requerida').max(255),
@@ -27,21 +28,24 @@ const labelCls = 'block text-xs font-medium text-gray-700 dark:text-gray-300 mb-
 
 interface Props {
   initial?: Income;
+  /** Mes del presupuesto desde el que se registra: precarga la fecha y avisa si cae fuera. */
+  period?: BudgetPeriod;
   onSubmit: (dto: CreateIncomeDto) => Promise<void>;
   onCancel: () => void;
   loading?: boolean;
 }
 
-export default function IncomeForm({ initial, onSubmit, onCancel, loading }: Props) {
-  const { register, handleSubmit, formState: { errors } } = useForm<z.input<typeof schema>, unknown, FormValues>({
+export default function IncomeForm({ initial, period, onSubmit, onCancel, loading }: Props) {
+  const { register, handleSubmit, control, formState: { errors } } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       description: initial?.description ?? '',
       amount: initial?.amount ?? undefined,
-      date: initial?.date ?? new Date().toISOString().slice(0, 10),
+      date: initial?.date ?? (period ? defaultDateForPeriod(period) : todayDateOnly()),
       type: initial?.type ?? IncomeType.SUELDO,
     },
   });
+  const date = useWatch({ control, name: 'date' });
 
   return (
     <form onSubmit={handleSubmit((values) => onSubmit(values))} className="space-y-4">
@@ -70,6 +74,12 @@ export default function IncomeForm({ initial, onSubmit, onCancel, loading }: Pro
           {errors.date && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{errors.date.message}</p>}
         </div>
       </div>
+
+      {period && date && isOutsidePeriod(date, period) && (
+        <p role="status" className="text-xs text-yellow-700 dark:text-yellow-400">
+          La fecha cae fuera de {MONTHS[period.month - 1]} {period.year}: el ingreso aparecerá en el presupuesto de ese otro mes.
+        </p>
+      )}
 
       <div>
         <label className={labelCls}>Tipo *</label>

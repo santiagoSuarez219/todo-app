@@ -329,17 +329,6 @@ export interface CreditCard {
   updatedAt: string;
 }
 
-export interface Cdt {
-  id: string;
-  bank: string;
-  investedAmount: number;
-  interestRate: number;
-  startDate: string;
-  endDate: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface Purchase {
   id: string;
   description: string;
@@ -386,16 +375,6 @@ export interface CreateCreditCardDto {
 
 export type UpdateCreditCardDto = Partial<CreateCreditCardDto>;
 
-export interface CreateCdtDto {
-  bank: string;
-  investedAmount: number;
-  interestRate: number;
-  startDate: string;
-  endDate: string;
-}
-
-export type UpdateCdtDto = Partial<CreateCdtDto>;
-
 export interface CreatePurchaseDto {
   description: string;
   estimatedPrice?: number | null;
@@ -427,14 +406,16 @@ export interface CreateExpenseDto {
 }
 
 export type UpdateExpenseDto = Partial<
-  Omit<CreateExpenseDto, 'budgetId' | 'paymentDate' | 'savingsGoalId'>
+  Omit<CreateExpenseDto, 'amount' | 'date' | 'plannedAmount' | 'paymentDate' | 'savingsGoalId'>
 > & {
+  /** spec-040: `null` explícito vacía el campo (debe quedar plan o ejecución). */
+  amount?: number | null;
+  date?: string | null;
+  plannedAmount?: number | null;
   /** spec-039: `null` explícito desvincula el gasto de su meta. */
   savingsGoalId?: string | null;
   /** spec-038: `null` explícito borra la fecha de pago. */
   paymentDate?: string | null;
-  /** `null` explícito desvincula el gasto de su presupuesto. */
-  budgetId?: string | null;
 };
 
 export interface CreateIncomeDto {
@@ -485,6 +466,8 @@ export interface Budget {
   expenses: Expense[];
   byType?: TypeBreakdown[];
   totalIncome?: number;
+  /** spec-040: ingresos del mes; presente en el detalle del presupuesto. */
+  incomes?: Income[];
   plannedTotal?: number;
   executedTotal?: number;
   variance?: number;
