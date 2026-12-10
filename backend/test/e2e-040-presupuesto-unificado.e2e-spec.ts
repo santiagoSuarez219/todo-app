@@ -710,6 +710,46 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
     });
   });
 
+  describe('AC-14 / decisión 9: ingresos al duplicar', () => {
+    it('no los copia a un presupuesto que ya existía, sí a uno nuevo', async () => {
+      const source = await createBudget(2032, 1, '[E2E-040] Con ingreso');
+      await createIncome({
+        description: '[E2E-040] Ingreso origen',
+        amount: 100000,
+        date: dateIn(2032, 1, 5),
+      });
+      const dest = await createBudget(2032, 2, '[E2E-040] Existente');
+
+      const existing = await post(
+        `/api/v1/finances/budgets/${source.id}/duplicate`,
+        { month: 2, year: 2032 },
+      );
+      expect(existing.status).toBe(201);
+      expect(existing.body.data.incomesCopied).toBe(0);
+      expect((await getBudget(dest.id)).incomes).toEqual([]);
+
+      const fresh = await post(
+        `/api/v1/finances/budgets/${source.id}/duplicate`,
+        { month: 3, year: 2032 },
+      );
+      expect(fresh.status).toBe(201);
+      expect(fresh.body.data.incomesCopied).toBe(1);
+    });
+  });
+
+  describe('Decisión 10: mover un presupuesto a un mes ocupado -> 409', () => {
+    it('responde 409 y no cambia el presupuesto', async () => {
+      const moving = await createBudget(2032, 5);
+      await createBudget(2032, 6);
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/finances/budgets/${moving.id}`)
+        .set('Cookie', authCookies)
+        .send({ month: 6 });
+      expect(res.status).toBe(409);
+      expect((await getBudget(moving.id)).month).toBe(5);
+    });
+  });
+
   // ═══ AC-16 ════════════════════════════════════════════════════════════════
   describe('AC-16: CDTs eliminados', () => {
     it('GET /finances/cdts -> 404', async () => {

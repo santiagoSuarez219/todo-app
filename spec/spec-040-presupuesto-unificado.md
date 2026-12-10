@@ -59,6 +59,10 @@ presupuesto, que se crea solo si hace falta.
 8. **Edición inline completa:** la edición inline del detalle permite vaciar
    `plannedAmount`, `amount` y `date` (deuda de spec-038), siempre que el gasto
    conserve plan o ejecución.
+9. **Ingresos al duplicar** (decidida tras la implementación): se copian solo
+   si el duplicado crea el presupuesto destino.
+10. **Sin 500 por mes ocupado** (ídem): `PATCH /budgets/:id` hacia un mes con
+    presupuesto responde 409, y `duplicate` crea el destino con `ON CONFLICT`.
 
 ### Decisiones técnicas propuestas (incluidas en la aprobación del paquete)
 

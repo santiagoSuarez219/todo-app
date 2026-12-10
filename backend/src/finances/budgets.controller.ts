@@ -49,7 +49,7 @@ export class BudgetsController {
   @Post(':id/duplicate')
   @ApiOperation({
     summary:
-      'Duplicate a budget to another month/year. Copia solo el plan de los gastos (plannedAmount) y todos los ingresos; amount/date quedan en null en el destino. Si el destino ya existe, copia dentro de él.',
+      'Duplicate a budget to another month/year. Copia solo el plan de los gastos (plannedAmount) y los ingresos (solo si el presupuesto destino es nuevo); amount/date quedan en null en el destino. Si el destino ya existe, copia dentro de él.',
   })
   @ApiCreatedResponse()
   @ApiNotFoundResponse({ description: 'Source budget not found' })
@@ -95,6 +95,7 @@ export class BudgetsController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a budget (name, month, year)' })
+  @ApiConflictResponse({ description: 'Budget already exists for month' })
   @ApiOkResponse({ type: Budget })
   @ApiNotFoundResponse()
   update(

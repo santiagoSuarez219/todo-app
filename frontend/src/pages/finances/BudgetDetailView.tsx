@@ -35,6 +35,7 @@ function BudgetDetailContent() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [duplicateSuccess, setDuplicateSuccess] = useState<DuplicateBudgetResult | null>(null);
   function goToBudget(neighborId: string) {
@@ -42,8 +43,19 @@ function BudgetDetailContent() {
   }
 
   async function handleUpdateBudget(dto: UpdateBudgetDto) {
-    await update({ id: id!, dto });
+    try {
+      setEditError(null);
+      await update({ id: id!, dto });
+      closeEditModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error desconocido';
+      setEditError(translateBudgetError(message));
+    }
+  }
+
+  function closeEditModal() {
     setEditModalOpen(false);
+    setEditError(null);
   }
 
   async function handleDuplicate(dto: { month: number; year: number; name?: string }) {
@@ -270,13 +282,20 @@ function BudgetDetailContent() {
       <BudgetIncomesSection period={budget} incomes={budget.incomes ?? []} totalIncome={totalIncome} />
 
       {editModalOpen && (
-        <Modal title="Editar presupuesto" onClose={() => setEditModalOpen(false)}>
-          <BudgetForm
-            initial={budget}
-            onSubmit={handleUpdateBudget}
-            onCancel={() => setEditModalOpen(false)}
-            loading={isUpdating}
-          />
+        <Modal title="Editar presupuesto" onClose={closeEditModal}>
+          <div className="space-y-4">
+            {editError && (
+              <div role="alert" className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-sm text-red-700 dark:text-red-300">
+                {editError}
+              </div>
+            )}
+            <BudgetForm
+              initial={budget}
+              onSubmit={handleUpdateBudget}
+              onCancel={closeEditModal}
+              loading={isUpdating}
+            />
+          </div>
         </Modal>
       )}
 

@@ -18,6 +18,7 @@ import { SavingsMovement } from '../common/enums/savings-movement.enum';
 import { ExpensesService } from './expenses.service';
 import { withExecutionStatus } from './expense-execution-status.util';
 import { sortBudgetExpenses } from './budget-expense-order.util';
+import { insertBudgetIfMissing } from './budget-calendar.util';
 
 // spec-035: reemplaza a BudgetTypeSummary (que sumaba plannedAmount de
 // BudgetItem y amount de Expense en el mismo acumulador — la causa del
@@ -357,6 +358,16 @@ export class BudgetsService {
 
   async update(id: string, dto: UpdateBudgetDto): Promise<Budget> {
     const budget = await this.getBudgetOrThrow(id);
+    const month = dto.month ?? budget.month;
+    const year = dto.year ?? budget.year;
+    if (month !== budget.month || year !== budget.year) {
+      const occupant = await this.budgetsRepository.findOneBy({ month, year });
+      if (occupant) {
+        throw new ConflictException(
+          `Budget already exists for month ${month}/${year}`,
+        );
+      }
+    }
     Object.assign(budget, dto);
     return this.budgetsRepository.save(budget);
   }
@@ -467,18 +478,17 @@ export class BudgetsService {
 
     const result = await this.dataSource.transaction(async (manager) => {
       // spec-040, decisión 6: si el mes destino ya tiene presupuesto se copia
-      // dentro de él, conservando su nombre y sus gastos.
-      const savedBudget =
-        (await manager.findOne(Budget, {
-          where: { month: dto.month, year: dto.year },
-        })) ??
-        (await manager.save(
-          manager.create(Budget, {
-            name: dto.name ?? sourceBudget.name,
-            month: dto.month,
-            year: dto.year,
-          }),
-        ));
+      // dentro de él, conservando su nombre y sus gastos. `ON CONFLICT` cubre
+      // el que se auto-crea a la vez.
+      const isNewBudget = await insertBudgetIfMissing(
+        manager,
+        dto.name ?? sourceBudget.name,
+        dto.month,
+        dto.year,
+      );
+      const savedBudget = await manager.findOneOrFail(Budget, {
+        where: { month: dto.month, year: dto.year },
+      });
 
       let copiedExpenses: Expense[] = [];
       if (plannedExpenses.length > 0) {
@@ -510,7 +520,8 @@ export class BudgetsService {
       }
 
       let incomesCopied = 0;
-      if (incomes.length > 0) {
+      // Decisión 9: un presupuesto que ya existía conserva sus ingresos tal cual.
+      if (isNewBudget && incomes.length > 0) {
         const newIncomes = incomes.map((income) =>
           manager.create(Income, {
             description: income.description,

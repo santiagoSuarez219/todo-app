@@ -191,7 +191,7 @@
 1. En `/finances/budgets` pulsar "Duplicar" en 2027-03.
 2. Elegir abril de 2027 como destino y confirmar.
 3. Abrir el presupuesto de abril.
-**Resultado esperado:** No aparece error 409: la copia se hace dentro de abril. El presupuesto conserva su nombre "[TEST-040] Abril destino" y su gasto propio, y suma los gastos planeados de marzo (solo plan, sin monto ejecutado ni fecha).
+**Resultado esperado:** No aparece error 409: la copia se hace dentro de abril. El presupuesto conserva su nombre "[TEST-040] Abril destino" y su gasto propio, y suma los gastos planeados de marzo (solo plan, sin monto ejecutado ni fecha). Los ingresos de abril no cambian: no se copian los de marzo.
 **Estado:** ⬜ Pendiente
 **Hallazgos:** {{observaciones}}
 

@@ -270,7 +270,7 @@ Asegúrate de que tu cliente MCP incluya este header en TODAS las peticiones al 
 | `update_budget` | Renombrar o cambiar el mes/año |
 | `delete_budget` | Eliminar un presupuesto — **borra en cascada todos sus gastos, incluidos los ya ejecutados**. Devuelve cuántos gastos ejecutados se eliminaron y por qué monto total. Incluye los aportes de meta del mes y por tanto baja el saldo de la meta |
 | `get_monthly_expense_summary` | Obtener el resumen mensual: `plannedTotal`, `executedTotal`, `variance`, `pendingPlannedTotal`, `unplannedTotal`, `byType`, `cardTotals` y `savingsWithdrawals` — planeado y ejecutado siempre por separado, sin doble conteo; los retiros de ahorros no suman a los totales |
-| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más todos los ingresos, a otro mes; `paymentDate` (fecha planeada de pago) se conserva desplazada al mes destino. No copia las cuotas de deuda ni los aportes de metas (se materializan solos); los demás gastos `ahorro` conservan su `savingsMovement`. Si el mes destino ya tiene presupuesto, copia dentro de él. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
+| `duplicate_budget` | Copiar **solo el plan** de un presupuesto (gastos con su `plannedAmount`, sin `amount`/`date`) más los ingresos (solo si el presupuesto destino es nuevo), a otro mes; `paymentDate` (fecha planeada de pago) se conserva desplazada al mes destino. No copia las cuotas de deuda ni los aportes de metas (se materializan solos); los demás gastos `ahorro` conservan su `savingsMovement`. Si el mes destino ya tiene presupuesto, copia dentro de él. Ideal para reutilizar estructuras de presupuestos que se repiten mes a mes. |
 
 ### Deudas
 | Herramienta | Cuándo usarla |
@@ -465,9 +465,9 @@ Busca valores de referencia en internet según el tipo de bien mencionado y el c
 - **Antes de invocar**, confirma explícitamente con el usuario que desea copiar un presupuesto. Indica:
   - **Mes origen** (del presupuesto a copiar)
   - **Mes y año destino** (a dónde se copiará)
-  - **Qué se copia**: solo el plan (gastos con su `plannedAmount`, sin `amount`/`date`) + todos los ingresos del mes origen. Los gastos **ya ejecutados** del mes origen **no** se duplican.
+  - **Qué se copia**: solo el plan (gastos con su `plannedAmount`, sin `amount`/`date`) + los ingresos del mes origen, estos solo si el mes destino no tiene presupuesto. Los gastos **ya ejecutados** del mes origen **no** se duplican.
   - Ejemplo: "Voy a duplicar el plan de tu presupuesto de junio 2026 (8 gastos planeados y 2 ingresos) hacia julio 2026, dejando los montos ejecutados en blanco para que los registres cuando ocurran. ¿Procedo?"
-- **Si el mes destino ya tiene presupuesto** (compruébalo antes con `list_budgets`; puede haberse creado automáticamente): la copia se agrega **dentro** de él, conservando su nombre y sus gastos. Avísalo en la confirmación: nada se deduplica, así que repetir la operación duplica los gastos, y los ingresos copiados se suman a los que el mes ya tenga.
+- **Si el mes destino ya tiene presupuesto** (compruébalo antes con `list_budgets`; puede haberse creado automáticamente): la copia se agrega **dentro** de él, conservando su nombre y sus gastos. Avísalo en la confirmación: no se copian ingresos (`incomesCopied` es 0) y los gastos no se deduplican, así que repetir la operación los duplica. El mes destino no puede ser el del origen.
 - **Tras éxito**: muestra `plannedExpensesCopied` e `incomesCopied`. Ofrece navegar al nuevo presupuesto para revisarlo si es necesario.
 
 #### Duplicación de gastos (`duplicate_expense`)

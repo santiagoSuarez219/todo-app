@@ -1752,7 +1752,7 @@ export class McpService {
 
     server.tool(
       'update_budget',
-      'Update budget name, month or year',
+      'Update budget name, month or year. Moving it to a month that already has a budget fails (409).',
       {
         id: z.string().uuid().describe('Budget UUID'),
         name: z.string().min(1).max(255).optional(),
@@ -1799,7 +1799,7 @@ export class McpService {
 
     server.tool(
       'duplicate_budget',
-      'Duplicate a budget to another month/year, copying only the plan. If the destination month already has a budget, the copy goes INTO it (its name and existing expenses are kept and `name` is ignored); nothing is deduplicated, so repeating the call, or incomes already present there, results in duplicates. Plan rules: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted. Debt installment expenses and savings-goal contributions are never duplicated here — they materialize on their own from the debt/goal; other "ahorro" expenses keep their savingsMovement (spec-039). Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
+      'Duplicate a budget to another month/year, copying only the plan. If the destination month already has a budget, the copy goes INTO it (its name and existing expenses are kept and `name` is ignored); incomes are NOT copied in that case, and expenses are not deduplicated, so repeating the call duplicates them. Plan rules: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted, only when the destination budget is new. Debt installment expenses and savings-goal contributions are never duplicated here — they materialize on their own from the debt/goal; other "ahorro" expenses keep their savingsMovement (spec-039). Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
       {
         sourceBudgetId: z
           .string()

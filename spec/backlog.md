@@ -399,14 +399,5 @@
 
 ## spec-040 — Presupuesto unificado
 
-- **`PATCH /budgets/:id` hacia un mes ocupado termina en 500** por
-  `UQ_budgets_month_year` (`BudgetsService.update()` no comprueba antes). T4 solo
-  cubrió `create`; con presupuestos auto-creados es más fácil de provocar.
-- **Duplicar un presupuesto sobre un mes existente vuelve a copiar los
-  ingresos**, aunque el destino ya los tenga; repetir la acción duplica también
-  los gastos planeados. Pendiente de decisión del usuario.
-
-- **Duplicar hacia un mes que se auto-crea al mismo tiempo puede dar 500**:
-  `duplicate()` crea el destino con `save`, no con `ON CONFLICT` (T5).
 - **La migración 005 usa el `createdAt` en UTC** para los gastos sin fecha: uno
   creado a fin de mes por la noche (hora de Colombia) cae en el mes siguiente.

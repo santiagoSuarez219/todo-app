@@ -24,6 +24,23 @@ export function autoBudgetName(month: number, year: number): string {
 }
 
 /**
+ * Inserta el presupuesto salvo que el mes ya esté ocupado, sin lanzar ante una
+ * creación simultánea. Devuelve `true` solo si lo creó esta llamada.
+ */
+export async function insertBudgetIfMissing(
+  manager: EntityManager,
+  name: string,
+  month: number,
+  year: number,
+): Promise<boolean> {
+  const rows: unknown[] = await manager.query(
+    `INSERT INTO "budgets" ("name", "month", "year") VALUES ($1, $2, $3) ON CONFLICT ("month", "year") DO NOTHING RETURNING "id"`,
+    [name, month, year],
+  );
+  return rows.length > 0;
+}
+
+/**
  * Devuelve el presupuesto del mes; si no existe, lo crea vacío con nombre
  * autogenerado. spec-040 (T5): `ON CONFLICT DO NOTHING` y luego lectura, para
  * tolerar creaciones simultáneas sin atrapar el 23505 (en Postgres abortaría
@@ -37,9 +54,11 @@ export async function findOrCreateBudget(
   const where = { month, year };
   const existing = await manager.findOne(Budget, { where });
   if (existing) return existing;
-  await manager.query(
-    `INSERT INTO "budgets" ("name", "month", "year") VALUES ($1, $2, $3) ON CONFLICT ("month", "year") DO NOTHING`,
-    [autoBudgetName(month, year), month, year],
+  await insertBudgetIfMissing(
+    manager,
+    autoBudgetName(month, year),
+    month,
+    year,
   );
   return manager.findOneOrFail(Budget, { where });
 }

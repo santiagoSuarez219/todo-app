@@ -117,7 +117,7 @@ mes si falta.
 | `update_budget` | `id*`, `name`, `month`, `year` | |
 | `delete_budget` | `id*` | ⚠️ **Borra en cascada todos sus gastos, incluidos los ya ejecutados.** Devuelve `executedExpensesRemoved` y `executedTotalRemoved` para poder advertirlo. Incluye los aportes de meta del mes (ejecutados también), lo que baja el saldo de la meta |
 | `get_monthly_expense_summary` | `year*`, `month*` | El agregado del mes (abajo en detalle) |
-| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement`. Si el destino ya existe, copia **dentro** de él (conserva nombre y gastos; `name` se ignora; no deduplica gastos ni ingresos) |
+| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement`. Si el destino ya existe, copia **dentro** de él (conserva nombre y gastos; `name` se ignora; no copia ingresos ni deduplica gastos). El destino no puede ser el mes del origen |
 
 `get_monthly_expense_summary` devuelve: `totalIncome`, `plannedTotal`,
 `executedTotal`, `variance` (planeado − ejecutado), `pendingPlannedTotal`
