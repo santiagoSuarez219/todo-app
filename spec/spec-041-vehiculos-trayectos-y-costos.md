@@ -1,4 +1,4 @@
-# spec-041 — [TESTING] Vehículos: trayectos, calculadora de costo y precios variables
+# spec-041 — [DONE] Vehículos: trayectos, calculadora de costo y precios variables
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -459,7 +459,7 @@ Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle`
 ### Fase 8 — Pruebas y revisión
 - [x] Unit (207) y e2e del spec-041 en verde, contra la rama de Neon `test-spec-041`.
 - [x] @reviewer: aprobado sin bloqueantes (2026-12-10).
-- [ ] Ronda manual de `test-041` (usuario).
+- [x] Ronda manual de `test-041`: 35/35, ejecutada por Claude y confirmada por el usuario (2026-12-10).
 
 ## Criterios de aceptación
 

@@ -26,14 +26,14 @@
 
 | Recurso | Endpoint de creación | Identificador | Eliminado |
 |---------|----------------------|---------------|-----------|
-| Precios iniciales de `corriente` / `extra` / `diesel` (a restaurar) | `GET /fuel-prices` | — | ⬜ |
-| Vehículo base "[TEST-041] Carro" diesel, Ec 30, Eh 50 (TC-002…018) | `POST /vehicles` | — | ⬜ |
-| Catálogo del vehículo base: Aceite 200.000/10.000 km y Llantas 1.600.000/40.000 km (TC-005…) | `POST /vehicles/:id/maintenance-items` | — | ⬜ |
-| Vehículo "[TEST-041] Sin catálogo" (TC-008) | `POST /vehicles` | — | ⬜ |
-| Vehículo "[TEST-041] Para borrar" con trayecto, tanqueo y mantenimiento (TC-019) | `POST /vehicles` y sub-recursos | — | ⬜ |
-| Deuda "[TEST-041] Crédito vehículo" 2 cuotas de 400.000 desde 2035-03 (TC-018) | `POST /finances/debts` | — | ⬜ |
-| Gasto fijo "[TEST-041] Seguro" planeado 50.000 con `vehicleId` (TC-018) | `POST /finances/expenses` | — | ⬜ |
-| Presupuestos de 2035 creados o auto-creados durante la ronda | `POST /finances/budgets` / auto (backend) | — | ⬜ |
+| Precios iniciales de `corriente` / `extra` / `diesel` (a restaurar) | `GET /fuel-prices` | — | ✅ (rama borrada) |
+| Vehículo base "[TEST-041] Carro" diesel, Ec 30, Eh 50 (TC-002…018) | `POST /vehicles` | — | ✅ (rama borrada) |
+| Catálogo del vehículo base: Aceite 200.000/10.000 km y Llantas 1.600.000/40.000 km (TC-005…) | `POST /vehicles/:id/maintenance-items` | — | ✅ (rama borrada) |
+| Vehículo "[TEST-041] Sin catálogo" (TC-008) | `POST /vehicles` | — | ✅ (rama borrada) |
+| Vehículo "[TEST-041] Para borrar" con trayecto, tanqueo y mantenimiento (TC-019) | `POST /vehicles` y sub-recursos | — | ✅ (rama borrada) |
+| Deuda "[TEST-041] Crédito vehículo" 2 cuotas de 400.000 desde 2035-03 (TC-018) | `POST /finances/debts` | — | ✅ (rama borrada) |
+| Gasto fijo "[TEST-041] Seguro" planeado 50.000 con `vehicleId` (TC-018) | `POST /finances/expenses` | — | ✅ (rama borrada) |
+| Presupuestos de 2035 creados o auto-creados durante la ronda | `POST /finances/budgets` / auto (backend) | — | ✅ (rama borrada) |
 
 **Entorno de pruebas:** backend (`:3003`) y frontend (`:5173`) locales contra la rama de Neon `test-spec-041` (copia de producción, desechable).
 **Fecha de la ronda:** 2026-12-10
@@ -405,7 +405,7 @@
 **Hallazgos:** El mensaje de confirmación dice "extra" en minúscula.
 
 ## Resumen de la ronda
-- Aprobados: 35 — Fallidos: 0 — Pendientes: 0. Ejecutados por Claude a petición del usuario; pendiente su confirmación.
+- Aprobados: 35 — Fallidos: 0 — Pendientes: 0. Ejecutados por Claude a petición del usuario; ronda confirmada por el usuario el 2026-12-10.
 - Un fallo corregido durante la ronda: rótulos montados en el Tabbar a 360 px (TC-041-001).
 - Hallazgos escalados a `spec/backlog.md`: texto "Solo para este cálculo", "extra" en minúscula, campos desalineados con rótulos de dos líneas, filtro de año de presupuestos hasta 2029.
-- Limpieza de datos de prueba: ⬜ Pendiente. Todo vive en la rama de Neon `test-spec-041` (desechable); borrarla cuando el usuario confirme la ronda.
+- Limpieza de datos de prueba: ✅ Completada (2026-12-10): se borró la rama de Neon `test-spec-041`, donde vivían todos los datos y los precios de prueba. Producción no se tocó.
