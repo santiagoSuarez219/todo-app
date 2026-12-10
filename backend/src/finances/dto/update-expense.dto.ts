@@ -2,9 +2,9 @@ import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { IsDateString, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 import { CreateExpenseDto } from './create-expense.dto';
 
-// spec-035: `budgetId` admite `null` explícito para desvincular un gasto de
-// su presupuesto (decisión 3 — solo un budgetId explícito lo cambia una vez
-// asignado, la fecha ya no re-ancla). El resto de campos hereda de
+// spec-040 (T2): `budgetId: null` pasa la validación del DTO pero el servicio
+// lo rechaza con un mensaje propio. Una vez asignado, solo un budgetId explícito
+// lo cambia (spec-035, decisión 3: la fecha no re-ancla). El resto de campos hereda de
 // CreateExpenseDto vía PartialType; `budgetId` se omite ahí para poder
 // redeclararlo con un tipo distinto (string | null).
 export class UpdateExpenseDto extends PartialType(
@@ -18,7 +18,7 @@ export class UpdateExpenseDto extends PartialType(
     example: null,
     nullable: true,
     description:
-      'Enviar `null` explícito para desvincular el gasto de su presupuesto.',
+      'Mueve el gasto a otro presupuesto. `null` se rechaza (400): un gasto no puede quedar sin presupuesto.',
   })
   @ValidateIf((_, value) => value !== null)
   @IsUUID()

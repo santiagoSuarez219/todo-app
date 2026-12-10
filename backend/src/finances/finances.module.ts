@@ -5,7 +5,6 @@ import { Income } from './entities/income.entity';
 import { Purchase } from './entities/purchase.entity';
 import { Account } from './entities/account.entity';
 import { CreditCard } from './entities/credit-card.entity';
-import { Cdt } from './entities/cdt.entity';
 import { Budget } from './entities/budget.entity';
 import { Debt } from './entities/debt.entity';
 import { SavingsGoal } from './entities/savings-goal.entity';
@@ -15,7 +14,6 @@ import { IncomesService } from './incomes.service';
 import { PurchasesService } from './purchases.service';
 import { AccountsService } from './accounts.service';
 import { CreditCardsService } from './credit-cards.service';
-import { CdtsService } from './cdts.service';
 import { BudgetsService } from './budgets.service';
 import { DebtsService } from './debts.service';
 import { SavingsService } from './savings.service';
@@ -25,7 +23,6 @@ import { IncomesController } from './incomes.controller';
 import { PurchasesController } from './purchases.controller';
 import { AccountsController } from './accounts.controller';
 import { CreditCardsController } from './credit-cards.controller';
-import { CdtsController } from './cdts.controller';
 import { BudgetsController } from './budgets.controller';
 import { DebtsController } from './debts.controller';
 import { SavingsController } from './savings.controller';
@@ -39,7 +36,6 @@ import { SavingsGoalsController } from './savings-goals.controller';
       Purchase,
       Account,
       CreditCard,
-      Cdt,
       Budget,
       Debt,
       SavingsGoal,
@@ -52,7 +48,6 @@ import { SavingsGoalsController } from './savings-goals.controller';
     PurchasesService,
     AccountsService,
     CreditCardsService,
-    CdtsService,
     BudgetsService,
     DebtsService,
     SavingsService,
@@ -64,7 +59,6 @@ import { SavingsGoalsController } from './savings-goals.controller';
     PurchasesController,
     AccountsController,
     CreditCardsController,
-    CdtsController,
     BudgetsController,
     DebtsController,
     SavingsController,
@@ -76,7 +70,6 @@ import { SavingsGoalsController } from './savings-goals.controller';
     PurchasesService,
     AccountsService,
     CreditCardsService,
-    CdtsService,
     BudgetsService,
     DebtsService,
     SavingsService,

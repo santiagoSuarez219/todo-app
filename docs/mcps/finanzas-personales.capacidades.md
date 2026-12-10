@@ -1,7 +1,7 @@
 # Capacidades del MCP `todo-api` — dominio financiero
 
 > **Qué es este archivo.** Un inventario de lo que el servidor MCP `todo-api`
-> puede hacer **hoy** en el área de finanzas: las 50 herramientas expuestas,
+> puede hacer **hoy** en el área de finanzas: las 44 herramientas expuestas,
 > sus parámetros exactos y sus límites. Es una referencia descriptiva, no un
 > system prompt — para las instrucciones de comportamiento del agente, ver
 > [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md).
@@ -17,6 +17,11 @@
 > **Actualizado el 2026-12-09 (spec-039: ahorros y metas, 42 → 50 tools).** Los
 > cambios de spec-039 se escribieron contra `mcp.service.ts`; pendiente
 > re-verificar contra `tools/list` tras el despliegue (`TC-MCP-039-025`).
+>
+> **Actualizado el 2026-12-10 (spec-040: presupuesto unificado, 50 → 44 tools).**
+> Se eliminan las 6 tools de CDT; gastos e ingresos crean el presupuesto del mes
+> si falta. Escrito contra `mcp.service.ts`; pendiente verificar contra
+> `tools/list` (`TC-MCP-040`).
 
 ---
 
@@ -63,8 +68,12 @@ una **meta de ahorro** (`savingsGoalId`). Las metas materializan sus aportes
 mensuales como gastos planeados, igual que las deudas con sus cuotas.
 
 **Regla de anclaje mensual:** un gasto pertenece al mes de su presupuesto, no
-al de su fecha. Solo si no tiene presupuesto se ubica por `date`. Un gasto
-planeado en junio y pagado el 2 de julio sigue contando en junio.
+al de su fecha. Un gasto planeado en junio y pagado el 2 de julio sigue
+contando en junio.
+
+**Presupuesto automático (spec-040):** todo gasto pertenece a un presupuesto.
+Si el mes de la fecha de un gasto o ingreso no tiene uno, se crea vacío con
+nombre `Presupuesto <Mes> <Año>`.
 
 ---
 
@@ -78,10 +87,10 @@ planeado en junio y pagado el 2 de julio sigue contando en junio.
 |---|---|---|
 | `list_expenses` | `page`, `limit`, `year`, `month`, `creditCardId`, `budgetId`, `planned`, `executed`, `search`, `type`, `savingsMovement`, `savingsGoalId` | Lista con filtros (los tres últimos, de spec-039, se combinan). Cada gasto trae `savingsMovement` y `savingsGoal` (`{id, name}` o `null`). `planned`/`executed` son booleanos que filtran por `amount IS NULL` / `IS NOT NULL`; en `false` **no filtran nada** (no son lo inverso entre sí) |
 | `get_expense` | `id*` | Un gasto, con su presupuesto, tarjeta y vínculo de deuda |
-| `create_expense` | `description*`, `type*`, `amount`, `date`, `plannedAmount`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Crea en cualquiera de los tres estados. `savingsMovement`/`savingsGoalId` solo con `type: 'ahorro'` (400 si no); sin movimiento, un `ahorro` es `aporte`; la meta debe estar `activa`. **No** usar para los aportes de una meta: los crea `create_savings_goal`. Si omitís `budgetId` y el mes de `date` ya tiene presupuesto, se vincula solo |
-| `update_expense` | `id*`, `description`, `amount`, `date`, `plannedAmount`, `type`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Mandar `amount`+`date` juntos es cómo se "registra la ejecución" de un planeado. `budgetId: null` lo desvincula; `savingsGoalId: null` desvincula de la meta (el saldo pasa al fondo). Cambiar `type` fuera de `ahorro` limpia movimiento y meta. **Un aporte materializado por una meta está bloqueado:** cambiar `type`, `savingsMovement`, `savingsGoalId` o `budgetId` da 400 (montos y fechas sí se editan) |
+| `create_expense` | `description*`, `type*`, `amount`, `date`, `plannedAmount`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Crea en cualquiera de los tres estados. `savingsMovement`/`savingsGoalId` solo con `type: 'ahorro'` (400 si no); sin movimiento, un `ahorro` es `aporte`; la meta debe estar `activa`. **No** usar para los aportes de una meta: los crea `create_savings_goal`. Requiere `date` o `budgetId` (error si faltan ambos). Sin `budgetId`, se vincula al presupuesto del mes de `date`, **creándolo si falta** |
+| `update_expense` | `id*`, `description`, `amount`, `date`, `plannedAmount`, `type`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Mandar `amount`+`date` juntos es cómo se "registra la ejecución" de un planeado. `budgetId: null` es error (400); cambiar `date` no mueve de presupuesto a un gasto que ya tiene uno; `savingsGoalId: null` desvincula de la meta (el saldo pasa al fondo). Cambiar `type` fuera de `ahorro` limpia movimiento y meta. **Un aporte materializado por una meta está bloqueado:** cambiar `type`, `savingsMovement`, `savingsGoalId` o `budgetId` da 400 (montos y fechas sí se editan) |
 | `delete_expense` | `id*` | Elimina |
-| `duplicate_expense` | `expenseId*`, `month*`, `year*` | Clona **todo**, ejecución incluida, con la fecha desplazada al mes destino. Copia `savingsMovement`, pero **no** `savingsGoalId` |
+| `duplicate_expense` | `expenseId*`, `month*`, `year*` | Clona **todo**, ejecución incluida, con la fecha desplazada al mes destino, cuyo presupuesto crea si falta. Copia `savingsMovement`, pero **no** `savingsGoalId` |
 
 ### Ingresos — 5 herramientas
 
@@ -94,24 +103,26 @@ planeado en junio y pagado el 2 de julio sigue contando en junio.
 | `delete_income` | `id*` |
 
 Los ingresos **no** participan del modelo plan/ejecución: siempre tienen monto
-y fecha, y se anclan al mes por su `date`, no por presupuesto.
+y fecha, y se anclan al mes por su `date`; no tienen `budgetId`.
+`create_income` y `update_income` (si cambia `date`) crean el presupuesto del
+mes si falta.
 
 ### Presupuestos — 7 herramientas
 
 | Herramienta | Parámetros | Qué hace |
 |---|---|---|
-| `list_budgets` | `year`, `month`, `page`, `limit` | Lista, con `plannedTotal` ya calculado |
-| `get_budget` | `id*` | Detalle con sus gastos, `totalIncome`, `plannedTotal`, `executedTotal`, `variance`, `byType` y `savingsWithdrawals {planned, executed, pending, count}`. Los totales y `byType` **excluyen los retiros** (`byType.ahorro` = solo aportes), pero `expenses` sí trae las filas de retiro |
-| `create_budget` | `name*`, `month*`, `year*` | **Nace vacío.** Los gastos se agregan después con `create_expense` + `budgetId` |
+| `list_budgets` | `year`, `month`, `page`, `limit` | Lista, con `plannedTotal` ya calculado. Pueden aparecer presupuestos creados automáticamente |
+| `get_budget` | `id*` | Detalle con sus gastos, `incomes` del mes, `totalIncome`, `plannedTotal`, `executedTotal`, `variance`, `byType` y `savingsWithdrawals {planned, executed, pending, count}`. Los totales y `byType` **excluyen los retiros** (`byType.ahorro` = solo aportes), pero `expenses` sí trae las filas de retiro |
+| `create_budget` | `name*`, `month*`, `year*` | **Nace vacío.** Los gastos se agregan después con `create_expense` + `budgetId`. **409** (`isError`) si el mes ya tiene presupuesto |
 | `update_budget` | `id*`, `name`, `month`, `year` | |
 | `delete_budget` | `id*` | ⚠️ **Borra en cascada todos sus gastos, incluidos los ya ejecutados.** Devuelve `executedExpensesRemoved` y `executedTotalRemoved` para poder advertirlo. Incluye los aportes de meta del mes (ejecutados también), lo que baja el saldo de la meta |
 | `get_monthly_expense_summary` | `year*`, `month*` | El agregado del mes (abajo en detalle) |
-| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement` |
+| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement`. Si el destino ya existe, copia **dentro** de él (conserva nombre y gastos; `name` se ignora; no copia ingresos ni deduplica gastos). El destino no puede ser el mes del origen |
 
 `get_monthly_expense_summary` devuelve: `totalIncome`, `plannedTotal`,
 `executedTotal`, `variance` (planeado − ejecutado), `pendingPlannedTotal`
 (planeado sin ejecutar), `unplannedTotal` (ejecutado sin plan), `byType` y
-`cardTotals` por tarjeta y `savingsWithdrawals {planned, executed, pending, count}`. Los totales y `byType` **excluyen los retiros de ahorros**; `cardTotals` **sí** incluye los retiros pagados con tarjeta. `budgetId` es `null` si el mes no tiene presupuesto.
+`cardTotals` por tarjeta y `savingsWithdrawals {planned, executed, pending, count}`. Los totales y `byType` **excluyen los retiros de ahorros**; `cardTotals` **sí** incluye los retiros pagados con tarjeta. `budgetId` es `null` solo en meses sin movimientos.
 
 > **La asimetría entre duplicar es deliberada:** `duplicate_budget` planifica un
 > mes nuevo (solo plan); `duplicate_expense` clona un hecho (ejecución
@@ -123,7 +134,7 @@ y fecha, y se anclan al mes por su `date`, no por presupuesto.
 |---|---|---|
 | `list_debts` | `status` | Cada deuda trae `paidInstallments`, `remainingValue` y `nextInstallment` **derivados del calendario**, sin pago manual |
 | `create_debt` | `description*`, `productValue*`, `installmentValue*`, `totalInstallments*`, `startMonth*`, `startYear*`, `initialPayment` | Materializa **un gasto planeado (`pago_deuda`) por cada cuota**, uno por mes, creando el presupuesto del mes si falta |
-| `pay_debt_full` | `debtId*` | Borra las cuotas futuras, registra el saldo restante como gasto ejecutado del mes en curso y marca la deuda `pagada` |
+| `pay_debt_full` | `debtId*` | Borra las cuotas futuras, registra el saldo restante como gasto ejecutado del mes en curso (creando su presupuesto si falta) y marca la deuda `pagada` |
 
 Las cuotas nacen **planeadas** (`amount`/`date` en null): una cuota es un plan
 hasta que se paga. No hay que crearlas con `create_expense` — ya quedan puestas.
@@ -138,7 +149,7 @@ hasta que se paga. No hay que crearlas con `create_expense` — ya quedan puesta
 | `get_savings_goal` | `id*` | Detalle: derivados + `movements` (aportes y retiros, con su presupuesto) + `purchase {id, description, status}` o `null` |
 | `create_savings_goal` | `name*`, `targetAmount*`, `totalMonths*` (1-120), `startMonth*`, `startYear*`, `purchaseId`, `notes` | Crea la meta y **materializa N aportes planeados** `Aporte k/N — <nombre>` (suman exactamente el objetivo), creando los presupuestos que falten. `purchaseId`: deseo `pendiente` (404 / 400 / 409 si inexistente / no pendiente / ya con meta activa) |
 | `update_savings_goal` | `id*`, `name`, `targetAmount`, `totalMonths`, `startMonth`, `startYear`, `notes` (`null` la borra) | Redistribuye **solo los aportes futuros**; 400 si no quedan meses futuros o la meta no está activa. Sin `purchaseId` ni `status` |
-| `purchase_savings_goal` | `id*`, `amount*`, `date*`, `description`, `creditCardId` | Crea un **retiro ejecutado** vinculado, borra los aportes sin ejecutar del mes en curso en adelante, marca la meta `completada` y pasa el deseo a `comprado`. Devuelve `{ goal, expenseId, contributionsRemoved, fundAdjustment }`. 400 si no está activa |
+| `purchase_savings_goal` | `id*`, `amount*`, `date*`, `description`, `creditCardId` | Crea un **retiro ejecutado** vinculado (en el presupuesto del mes de `date`, que crea si falta), borra los aportes sin ejecutar del mes en curso en adelante, marca la meta `completada` y pasa el deseo a `comprado`. Devuelve `{ goal, expenseId, contributionsRemoved, fundAdjustment }`. 400 si no está activa |
 | `cancel_savings_goal` | `id*` | Marca `cancelada`, borra los aportes sin ejecutar del mes actual en adelante; el saldo ejecutado vuelve al fondo (`totalBalance` no cambia). No toca el deseo. 400 si no está activa |
 
 Los errores de reglas de negocio (400/404/409) llegan como resultado de tool
@@ -159,13 +170,6 @@ Asociar una tarjeta a un gasto (`creditCardId`) alimenta el desglose
 `list_accounts` (`page`, `limit`) · `get_account` (`id*`) · `create_account`
 (`name*`, `type*`, `bank*`, `currentBalance*`, `interestRate`) ·
 `update_account` (`id*` + los mismos, opcionales) · `delete_account` (`id*`)
-
-### CDTs — 6 herramientas
-
-`list_cdts` (`page`, `limit`) · `get_cdt` (`id*`) · `get_active_cdts` (sin
-parámetros; los de `endDate >= hoy`) · `create_cdt` (`bank*`,
-`investedAmount*`, `interestRate*`, `startDate*`, `endDate*`) · `update_cdt`
-(`id*` + los mismos, opcionales) · `delete_cdt` (`id*`)
 
 ### Lista de deseos — 5 herramientas
 
@@ -199,6 +203,7 @@ Límites reales, verificados — no omisiones de este documento:
   resto del dominio: no hay `accountId` en los gastos.
 - **Tocar el mes de un ingreso por presupuesto.** Los ingresos se anclan solo
   por `date`.
+- **Dejar un gasto sin presupuesto.** No es posible desde spec-040.
 
 ---
 
@@ -235,6 +240,13 @@ la llamada salió bien.
 
 **5. El rate limit es de 10 req/min y es global**, compartido con la API REST.
 Una secuencia de varias tools seguidas lo agota rápido y devuelve `429`. Cada acción de meta es **una** llamada (los N aportes los materializa el servidor).
+
+---
+
+**6. `create_budget` puede dar 409 sin que nadie haya creado el presupuesto a
+mano**, porque un gasto o ingreso anterior lo generó. Consultar `list_budgets`
+y reutilizar el existente; no llamar `create_budget` solo para registrar un
+movimiento.
 
 ---
 

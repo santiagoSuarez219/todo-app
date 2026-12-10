@@ -17,6 +17,10 @@ import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpensesQueryDto } from './dto/expenses-query.dto';
 import { DuplicateExpenseDto } from './dto/duplicate-expense.dto';
 import { withExecutionStatus } from './expense-execution-status.util';
+import {
+  findOrCreateBudget,
+  findOrCreateBudgetForDate,
+} from './budget-calendar.util';
 
 @Injectable()
 export class ExpensesService {
@@ -31,6 +35,11 @@ export class ExpensesService {
 
   async create(dto: CreateExpenseDto): Promise<Expense> {
     this.assertConsistent(dto.plannedAmount, dto.amount, dto.date);
+    if (!dto.date && !dto.budgetId) {
+      throw new BadRequestException(
+        'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
+      );
+    }
 
     const expense = this.expensesRepository.create(dto);
 
@@ -51,13 +60,16 @@ export class ExpensesService {
 
     if (dto.budgetId) {
       expense.budget = await this.getBudgetOrThrow(dto.budgetId);
-    } else if (dto.date) {
-      // spec-035, decisión 4: auto-vínculo si el mes de `date` ya tiene
-      // presupuesto. Nunca se auto-crea uno.
-      expense.budget = await this.findBudgetForDate(dto.date);
     }
 
-    return withExecutionStatus(await this.expensesRepository.save(expense));
+    // spec-040: sin budgetId, el gasto va al presupuesto del mes de `date`,
+    // que se crea si no existe (en la misma transacción que el gasto).
+    return this.expensesRepository.manager.transaction(async (manager) => {
+      if (!dto.budgetId) {
+        expense.budget = await findOrCreateBudgetForDate(manager, dto.date!);
+      }
+      return withExecutionStatus(await manager.save(expense));
+    });
   }
 
   async findAll({
@@ -157,15 +169,22 @@ export class ExpensesService {
       }
     }
 
-    if (dto.budgetId !== undefined) {
-      // budgetId explícito (incluido `null`) siempre gana — decisión 3.
-      expense.budget = dto.budgetId
-        ? await this.getBudgetOrThrow(dto.budgetId)
-        : null;
-    } else if (dto.date !== undefined && !expense.budget) {
-      // Solo se reintenta el auto-vínculo si el gasto no tenía presupuesto:
-      // un budgetId ya asignado manda sobre la fecha (decisión 3).
-      expense.budget = dto.date ? await this.findBudgetForDate(dto.date) : null;
+    // spec-040 (T2, T3): un gasto nunca se queda sin presupuesto. Uno ya
+    // asignado manda sobre la fecha; solo se auto-vincula el que no tenía.
+    let linkDate: string | null = null;
+    if (dto.budgetId === null) {
+      throw new BadRequestException(
+        'Un gasto no puede quedar sin presupuesto: budgetId no admite null.',
+      );
+    } else if (dto.budgetId) {
+      expense.budget = await this.getBudgetOrThrow(dto.budgetId);
+    } else if (!expense.budget && dto.date !== undefined) {
+      if (!dto.date) {
+        throw new BadRequestException(
+          'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
+        );
+      }
+      linkDate = dto.date;
     }
 
     const {
@@ -183,7 +202,12 @@ export class ExpensesService {
         Object.entries(rest).filter(([, v]) => v !== undefined),
       ),
     );
-    return withExecutionStatus(await this.expensesRepository.save(expense));
+    return this.expensesRepository.manager.transaction(async (manager) => {
+      if (linkDate) {
+        expense.budget = await findOrCreateBudgetForDate(manager, linkDate);
+      }
+      return withExecutionStatus(await manager.save(expense));
+    });
   }
 
   async remove(id: string): Promise<void> {
@@ -233,22 +257,16 @@ export class ExpensesService {
         : null,
     });
 
-    if (destDate) {
-      newExpense.budget = await this.findBudgetForDate(destDate);
-    } else {
-      // spec-035: el origen no tiene `date` (gasto solo planeado, sin
-      // ejecución) — no hay fecha de la que derivar el mes destino, pero
-      // `dto.month`/`dto.year` sí lo declaran explícitamente. Sin este
-      // fallback, la copia quedaba sin `budgetId` y sin `date`: invisible
-      // para `applyMonthScope()` en cualquier mes, huérfana de cualquier
-      // presupuesto (bug real, detectado en revisión de código).
-      newExpense.budget = await this.budgetsRepository.findOneBy({
-        month: dto.month,
-        year: dto.year,
-      });
-    }
-
-    const savedExpense = await this.expensesRepository.save(newExpense);
+    // spec-040: la copia siempre queda en un presupuesto (creado si falta);
+    // un origen solo planeado no tiene fecha y usa `dto.month`/`dto.year`.
+    const savedExpense = await this.expensesRepository.manager.transaction(
+      async (manager) => {
+        newExpense.budget = destDate
+          ? await findOrCreateBudgetForDate(manager, destDate)
+          : await findOrCreateBudget(manager, dto.year, dto.month);
+        return manager.save(newExpense);
+      },
+    );
     return this.findOne(savedExpense.id);
   }
 
@@ -395,11 +413,6 @@ export class ExpensesService {
       } as SavingsGoal;
     }
     return expense;
-  }
-
-  private async findBudgetForDate(date: string): Promise<Budget | null> {
-    const [year, month] = date.split('-').map(Number);
-    return this.budgetsRepository.findOneBy({ month, year });
   }
 
   private async getBudgetOrThrow(budgetId: string): Promise<Budget> {

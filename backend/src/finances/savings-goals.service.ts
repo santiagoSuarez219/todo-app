@@ -10,7 +10,6 @@ import { SavingsGoal } from './entities/savings-goal.entity';
 import { Expense } from './entities/expense.entity';
 import { Purchase } from './entities/purchase.entity';
 import { CreditCard } from './entities/credit-card.entity';
-import { Budget } from './entities/budget.entity';
 import { CreateSavingsGoalDto } from './dto/create-savings-goal.dto';
 import { UpdateSavingsGoalDto } from './dto/update-savings-goal.dto';
 import { PurchaseSavingsGoalDto } from './dto/purchase-savings-goal.dto';
@@ -18,7 +17,10 @@ import { ExpenseType } from '../common/enums/expense-type.enum';
 import { SavingsMovement } from '../common/enums/savings-movement.enum';
 import { SavingsGoalStatus } from '../common/enums/savings-goal-status.enum';
 import { PurchaseStatus } from '../common/enums/purchase-status.enum';
-import { findOrCreateBudget } from './budget-calendar.util';
+import {
+  findOrCreateBudget,
+  findOrCreateBudgetForDate,
+} from './budget-calendar.util';
 import { isFutureMonth, monthIndex } from './debts.service';
 import {
   buildContributionSchedule,
@@ -407,9 +409,8 @@ export class SavingsGoalsService {
       const removable = this.unexecutedFromCurrentMonth(movements);
       if (removable.length) await manager.remove(removable);
 
-      // Auto-vínculo por fecha (spec-035, decisión 4): sin crear presupuesto.
-      const [year, month] = dto.date.split('-').map(Number);
-      const budget = await manager.findOne(Budget, { where: { year, month } });
+      // spec-040: el retiro va al presupuesto del mes de `date` (se crea si falta).
+      const budget = await findOrCreateBudgetForDate(manager, dto.date);
 
       const withdrawal = manager.create(Expense, {
         description: dto.description ?? `Compra: ${goal.name}`,
@@ -420,7 +421,7 @@ export class SavingsGoalsService {
         savingsMovement: SavingsMovement.RETIRO,
         savingsGoal: goal,
         creditCard,
-        budget: budget ?? null,
+        budget,
       });
       const savedWithdrawal = await manager.save(withdrawal);
 

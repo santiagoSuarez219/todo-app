@@ -41,6 +41,15 @@ describe('ExpensesService - duplicate()', () => {
       createQueryBuilder: jest.fn(),
       create: jest.fn((entityLike) => entityLike),
       save: jest.fn(),
+      // spec-040: duplicate() resuelve el presupuesto y guarda en transacción.
+      manager: {
+        transaction: jest.fn((work) =>
+          work({
+            findOne: jest.fn().mockResolvedValue({ id: 'dest-budget' }),
+            save: (entity: unknown) => mockExpensesRepository.save(entity),
+          }),
+        ),
+      },
     };
 
     mockCreditCardsRepository = {

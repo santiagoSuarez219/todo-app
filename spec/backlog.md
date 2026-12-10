@@ -211,6 +211,7 @@
   presupuesto. Corregirlo implica cambiar el texto a algo como "Sin plan" o
   agregar una condición/etiqueta separada para "sin presupuesto" basada en
   `expense.budget == null`.
+  **Cerrado por spec-040:** `ExpenseCard` se eliminó.
 - **Inconsistencia de nombre del identificador entre tools MCP del dominio
   de finanzas.** (`backend/src/mcp/mcp.service.ts`) — `update_expense`
   espera el campo `id`; `duplicate_expense` espera `expenseId`;
@@ -318,7 +319,7 @@
   de eslint por archivo en `e2e-034`, `e2e-035`, `e2e-036`): tiparlo con
   helpers reduciría el ruido de `npm run lint`.
 - **`npm run lint` del frontend falla con 4 errores** en archivos ajenos a
-  spec-036: `pages/Login.tsx:38`, `pages/finances/ExpensesView.tsx:151` y
+  spec-036: `pages/Login.tsx:38` y (`ExpensesView.tsx` se eliminó en spec-040)
   `services/auth.service.ts:5,14`.
 - **Aviso de chunk > 500 kB en `npm run build` del frontend** (code-splitting
   por ruta pendiente).
@@ -348,11 +349,13 @@
   Solo se gestiona desde el detalle del presupuesto y el MCP. Como
   `ExpenseForm` no envía el campo, un PATCH desde allí no la borra. Posible
   mejora: exponerla en la vista de gastos.
+  **Cerrado por spec-040:** `ExpensesView` se eliminó.
 - **La edición inline de `BudgetDetailView` no puede borrar `plannedAmount`,
   `amount` ni `date`** (preexistente a spec-038). En `saveEditing`, vaciar el
   campo asigna `undefined`, que JSON omite, así que el backend conserva el
   valor. Solución: enviar `null` explícito (y que el DTO lo admita), como ya
   se hace con `paymentDate`.
+  **Cerrado por spec-040:** la edición inline envía `null`.
 - **Orden de gastos al duplicar un presupuesto.** Las copias comparten
   `createdAt` (`now()` de la transacción) y `sortBudgetExpenses()` desempata por
   `id`, así que los gastos sin fecha de pago no conservan el orden relativo del
@@ -393,3 +396,8 @@
   que ya no está `pendiente`.
 - Al reducir `totalMonths` con un aporte adelantado fuera del calendario nuevo,
   se conserva con descripción "Aporte k/N" con k > N.
+
+## spec-040 — Presupuesto unificado
+
+- **La migración 005 usa el `createdAt` en UTC** para los gastos sin fecha: uno
+  creado a fin de mes por la noche (hora de Colombia) cae en el mes siguiente.

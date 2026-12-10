@@ -170,6 +170,15 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
     for (const id of [...createdBudgetIds].reverse()) {
       await del(`/api/v1/finances/budgets/${id}`);
     }
+    // spec-040: los gastos con fecha auto-crean presupuestos. La suite usa los
+    // años curYear+46 en adelante, donde no hay datos reales.
+    const remaining = await request(app.getHttpServer())
+      .get('/api/v1/finances/budgets')
+      .query({ limit: 100 })
+      .set('Cookie', authCookies);
+    for (const b of remaining.body.data as { id: string; year: number }[]) {
+      if (b.year >= curYear + 46) await del(`/api/v1/finances/budgets/${b.id}`);
+    }
     for (const id of [...createdPurchaseIds].reverse()) {
       await del(`/api/v1/finances/purchases/${id}`);
     }
@@ -725,6 +734,8 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
         description: '[E2E-039] AC6 aporte planeado',
         type: 'ahorro',
         plannedAmount: 70000,
+        // spec-040: un gasto sin fecha necesita budgetId.
+        budgetId: (await ensureBudget(Y, 12)).id,
       });
 
       const s = await summary();
@@ -914,6 +925,8 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
         savingsMovement: 'retiro',
         savingsGoalId: goalId,
         plannedAmount: 999999,
+        // spec-040: un gasto sin fecha necesita budgetId.
+        budgetId: (await ensureBudget(Y, 1)).id,
       });
       const g = await getGoal(goalId);
       expect(num(g.withdrawnAmount)).toBe(100000);

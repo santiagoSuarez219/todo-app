@@ -368,7 +368,7 @@ export class DebtsService {
   /**
    * Pago total anticipado: borra las cuotas de meses estrictamente futuros,
    * registra el saldo restante como gasto ejecutado del mes en curso
-   * (pasando por el mismo auto-vínculo que ExpensesService.create()) y
+   * (en el presupuesto de ese mes, creándolo si falta) y
    * marca la deuda como `pagada`. Ver spec-026, decisión 2 y Fase 3.
    */
   async payOff(id: string): Promise<PayOffResult> {
@@ -406,12 +406,13 @@ export class DebtsService {
 
         const today = this.todayDateOnly();
         const [todayYear, todayMonth] = today.split('-').map(Number);
-        // Auto-vínculo (spec-035, decisión 4): mismo criterio que
-        // ExpensesService.create() — si el mes en curso ya tiene
-        // presupuesto, el pago se le asigna; si no, queda suelto.
-        const budgetForToday = await manager.findOne(Budget, {
-          where: { month: todayMonth, year: todayYear },
-        });
+        // spec-040: mismo criterio que ExpensesService.create() — el pago va
+        // al presupuesto del mes en curso, que se crea si no existe.
+        const budgetForToday = await findOrCreateBudget(
+          manager,
+          todayYear,
+          todayMonth,
+        );
 
         const expense = manager.create(Expense, {
           description: `Pago total: ${debt.description}`,
@@ -419,7 +420,7 @@ export class DebtsService {
           amount: remainingValue,
           date: today,
           type: ExpenseType.PAGO_DEUDA,
-          budget: budgetForToday ?? null,
+          budget: budgetForToday,
         });
         const savedExpense = await manager.save(expense);
 

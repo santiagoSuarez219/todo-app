@@ -1,59 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useBudget, useUpdateBudget, useMonthlyExpenseSummary, useDuplicateBudget } from '../../hooks/finances/useBudgets';
-import { useCreateExpense, useUpdateExpense, useDeleteExpense } from '../../hooks/finances/useExpenses';
 import BudgetForm from '../../components/finances/BudgetForm';
-import PlannedExpenseForm from '../../components/finances/PlannedExpenseForm';
 import DuplicateBudgetForm from '../../components/finances/DuplicateBudgetForm';
 import Modal from '../../components/Modal';
-import ConfirmDialog from '../../components/ConfirmDialog';
-import { ExpenseType } from '../../types';
-import { SavingsMovementBadge } from '../../components/finances/SavingsMovementBadge';
-import { isMaterializedContribution } from '../../lib/savings';
 import { translateBudgetError } from '../../lib/translateBudgetError';
-import type { Expense, SavingsMovement, BudgetNeighbor, CreateExpenseDto, UpdateBudgetDto, UpdateExpenseDto, DuplicateBudgetResult } from '../../types';
-
-const MONTHS = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
-
-const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 });
-
-const TYPE_LABELS: Record<ExpenseType, string> = {
-  basico: 'Básico',
-  lujo: 'Lujo',
-  ahorro: 'Ahorro',
-  pago_deuda: 'Pago deuda',
-  trabajo: 'Trabajo',
-};
-
-const TYPE_COLORS: Record<ExpenseType, string> = {
-  basico: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
-  lujo: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300',
-  ahorro: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300',
-  pago_deuda: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
-  trabajo: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300',
-};
+import { MONTHS } from '../../lib/budgetPeriod';
+import { BudgetExpensesTable } from './budget-detail/BudgetExpensesTable';
+import { BudgetIncomesSection } from './budget-detail/BudgetIncomesSection';
+import { COP, TYPE_COLORS, TYPE_LABELS } from './budget-detail/expenseDisplay';
+import type { BudgetNeighbor, UpdateBudgetDto, DuplicateBudgetResult } from '../../types';
 
 function pct(value: number, totalIncome: number): string {
   return totalIncome > 0 ? `${(Math.round((value / totalIncome) * 10000) / 100).toFixed(1)}%` : '—';
 }
-
-interface EditState {
-  description: string;
-  plannedAmount: string;
-  amount: string;
-  date: string;
-  paymentDate: string;
-  type: ExpenseType;
-  savingsMovement: SavingsMovement;
-}
-
-const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', paymentDate: '', type: ExpenseType.BASICO, savingsMovement: 'aporte' };
-
-// Duración del resaltado de la fila recién guardada (spec-038, D5).
-const HIGHLIGHT_MS = 1500;
 
 // spec-038: `key={id}` reinicia todo el estado local (edición inline, modales,
 // banner de duplicado, formulario de gasto planeado) al saltar de un
@@ -69,104 +29,33 @@ function BudgetDetailContent() {
 
   const { data: budget, isLoading, isError } = useBudget(id!);
   const { mutateAsync: update, isPending: isUpdating } = useUpdateBudget();
-  const { mutateAsync: createExpense, isPending: isAddingExpense } = useCreateExpense();
-  const { mutateAsync: updateExpense, isPending: isUpdatingExpense } = useUpdateExpense();
-  const { mutate: deleteExpense, isPending: isDeletingExpense } = useDeleteExpense();
   const { data: monthlySummary } = useMonthlyExpenseSummary(budget?.year ?? 0, budget?.month ?? 0);
   const { mutateAsync: duplicate, isPending: isDuplicating } = useDuplicateBudget();
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
-  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
-  const [editState, setEditState] = useState<EditState>(EMPTY_EDIT_STATE);
+  const [editError, setEditError] = useState<string | null>(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [duplicateSuccess, setDuplicateSuccess] = useState<DuplicateBudgetResult | null>(null);
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (highlightTimer.current) clearTimeout(highlightTimer.current);
-  }, []);
-
-  function highlightRow(expenseId: string) {
-    if (highlightTimer.current) clearTimeout(highlightTimer.current);
-    setHighlightedId(expenseId);
-    highlightTimer.current = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS);
-  }
-
-  function startEditing(expense: Expense) {
-    setEditingExpenseId(expense.id);
-    setEditState({
-      description: expense.description,
-      plannedAmount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
-      amount: expense.amount != null ? String(expense.amount) : '',
-      date: expense.date ?? '',
-      paymentDate: expense.paymentDate ?? '',
-      type: expense.type,
-      savingsMovement: expense.savingsMovement ?? 'aporte',
-    });
-  }
-
-  // Prellenar amount/date con hoy — "Registrar ejecución" de un planeado,
-  // sin abandonar la fila de edición.
-  function startRegisteringExecution(expense: Expense) {
-    setEditingExpenseId(expense.id);
-    setEditState({
-      description: expense.description,
-      plannedAmount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
-      amount: expense.plannedAmount != null ? String(expense.plannedAmount) : '',
-      date: new Date().toISOString().slice(0, 10),
-      paymentDate: expense.paymentDate ?? '',
-      type: expense.type,
-      savingsMovement: expense.savingsMovement ?? 'aporte',
-    });
-  }
-
-  function cancelEditing() {
-    setEditingExpenseId(null);
-  }
-
-  async function saveEditing(expense: Expense) {
-    const dto: UpdateExpenseDto = {};
-    if (editState.description !== expense.description) dto.description = editState.description;
-    const newPlanned = editState.plannedAmount ? Number(editState.plannedAmount) : undefined;
-    if (newPlanned !== (expense.plannedAmount ?? undefined)) dto.plannedAmount = newPlanned;
-    const newAmount = editState.amount ? Number(editState.amount) : undefined;
-    if (newAmount !== (expense.amount ?? undefined)) dto.amount = newAmount;
-    const newDate = editState.date || undefined;
-    if (newDate !== (expense.date ?? undefined)) dto.date = newDate;
-    // spec-038: vaciar el campo envía `null` explícito (borra la fecha de pago).
-    const newPaymentDate = editState.paymentDate || null;
-    if (newPaymentDate !== (expense.paymentDate ?? null)) dto.paymentDate = newPaymentDate;
-    if (editState.type !== expense.type) dto.type = editState.type;
-    // spec-039: el movimiento solo aplica con tipo ahorro; si el tipo cambia a
-    // ahorro se envía el elegido (el backend usaría aporte por defecto).
-    if (
-      editState.type === 'ahorro' &&
-      (editState.type !== expense.type || editState.savingsMovement !== (expense.savingsMovement ?? 'aporte'))
-    ) {
-      dto.savingsMovement = editState.savingsMovement;
-    }
-
-    if (Object.keys(dto).length > 0) {
-      await updateExpense({ id: expense.id, dto });
-      highlightRow(expense.id);
-    }
-    setEditingExpenseId(null);
-  }
-
   function goToBudget(neighborId: string) {
     navigate(`/finances/budgets/${neighborId}`);
   }
 
   async function handleUpdateBudget(dto: UpdateBudgetDto) {
-    await update({ id: id!, dto });
-    setEditModalOpen(false);
+    try {
+      setEditError(null);
+      await update({ id: id!, dto });
+      closeEditModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error desconocido';
+      setEditError(translateBudgetError(message));
+    }
   }
 
-  async function handleAddPlannedExpense(dto: CreateExpenseDto) {
-    await createExpense(dto);
+  function closeEditModal() {
+    setEditModalOpen(false);
+    setEditError(null);
   }
 
   async function handleDuplicate(dto: { month: number; year: number; name?: string }) {
@@ -189,7 +78,6 @@ function BudgetDetailContent() {
     return <p className="text-sm text-red-500 dark:text-red-400">Error al cargar el presupuesto.</p>;
   }
 
-  const expenses = budget.expenses ?? [];
   const totalIncome = budget.totalIncome ?? 0;
   const byType = budget.byType ?? [];
   const plannedTotal = budget.plannedTotal ?? 0;
@@ -385,283 +273,29 @@ function BudgetDetailContent() {
         </div>
       )}
 
-      {/* Gastos del presupuesto */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Gastos del presupuesto</h2>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{expenses.length} gasto{expenses.length !== 1 ? 's' : ''}</span>
-        </div>
+      <BudgetExpensesTable
+        budget={budget}
+        editingExpenseId={editingExpenseId}
+        onEditingChange={setEditingExpenseId}
+      />
 
-        {expenses.length === 0 ? (
-          <p className="text-sm text-gray-400 dark:text-gray-500 px-4 py-6 text-center">
-            No hay gastos. Agrega el primero abajo.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50 dark:bg-gray-700/50 text-xs text-gray-500 dark:text-gray-400">
-                  <th className="text-left px-4 py-2 font-medium">Descripción</th>
-                  <th className="text-left px-4 py-2 font-medium">Tipo</th>
-                  <th className="text-right px-4 py-2 font-medium">Planeado</th>
-                  <th className="text-right px-4 py-2 font-medium">Real</th>
-                  <th className="text-left px-4 py-2 font-medium">Fecha de pago</th>
-                  <th className="text-left px-4 py-2 font-medium">Fecha ejecución</th>
-                  <th className="px-4 py-2 w-32" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {expenses.map((expense) => {
-                  const isEditing = editingExpenseId === expense.id;
-                  const isSaving = isUpdatingExpense && isEditing;
-
-                  if (isEditing) {
-                    return (
-                      <tr key={expense.id} className="bg-blue-50 dark:bg-blue-900/10">
-                        <td className="px-4 py-2">
-                          <input
-                            type="text"
-                            value={editState.description}
-                            onChange={(e) => setEditState((s) => ({ ...s, description: e.target.value }))}
-                            className="w-full text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            disabled={isSaving}
-                            autoFocus
-                          />
-                        </td>
-                        <td className="px-4 py-2">
-                          {(() => {
-                            // spec-039 (T3): aporte materializado de una meta → tipo y movimiento bloqueados.
-                            const locked = isMaterializedContribution(expense);
-                            const lockedTitle = 'Aporte de una meta: no se puede cambiar';
-                            return (
-                              <div className="flex flex-col gap-1">
-                                <select
-                                  value={editState.type}
-                                  aria-label="Tipo"
-                                  onChange={(e) => setEditState((s) => ({ ...s, type: e.target.value as ExpenseType }))}
-                                  className="text-xs bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                                  disabled={isSaving || locked}
-                                  title={locked ? lockedTitle : undefined}
-                                >
-                                  {Object.values(ExpenseType).map((t) => (
-                                    <option key={t} value={t}>{TYPE_LABELS[t]}</option>
-                                  ))}
-                                </select>
-                                {editState.type === ExpenseType.AHORRO && (
-                                  <select
-                                    value={editState.savingsMovement}
-                                    aria-label="Movimiento de ahorro"
-                                    onChange={(e) => setEditState((s) => ({ ...s, savingsMovement: e.target.value as SavingsMovement }))}
-                                    className="text-xs bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={isSaving || locked}
-                                    title={locked ? lockedTitle : undefined}
-                                  >
-                                    <option value="aporte">Aporte ↑</option>
-                                    <option value="retiro">Retiro ↓</option>
-                                  </select>
-                                )}
-                                {locked && (
-                                  <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                                    Meta: {expense.savingsGoal?.name}
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </td>
-                        <td className="px-4 py-2">
-                          <input
-                            type="number"
-                            value={editState.plannedAmount}
-                            onChange={(e) => setEditState((s) => ({ ...s, plannedAmount: e.target.value }))}
-                            className="w-24 text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-right text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            disabled={isSaving}
-                            min={0}
-                            placeholder="—"
-                          />
-                        </td>
-                        <td className="px-4 py-2">
-                          <input
-                            type="number"
-                            value={editState.amount}
-                            onChange={(e) => setEditState((s) => ({ ...s, amount: e.target.value }))}
-                            className="w-24 text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-right text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            disabled={isSaving}
-                            min={0}
-                            placeholder="—"
-                          />
-                        </td>
-                        <td className="px-4 py-2">
-                          <input
-                            type="date"
-                            value={editState.paymentDate}
-                            onChange={(e) => setEditState((s) => ({ ...s, paymentDate: e.target.value }))}
-                            aria-label="Fecha de pago"
-                            className="text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            disabled={isSaving}
-                          />
-                        </td>
-                        <td className="px-4 py-2">
-                          <input
-                            type="date"
-                            value={editState.date}
-                            aria-label="Fecha de ejecución"
-                            onChange={(e) => setEditState((s) => ({ ...s, date: e.target.value }))}
-                            className="text-sm bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            disabled={isSaving}
-                          />
-                        </td>
-                        {/* Fija a la derecha: Guardar queda visible aunque la tabla tenga scroll. */}
-                        <td className="px-4 py-2 sticky right-0 bg-blue-50 dark:bg-gray-800">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              onClick={() => saveEditing(expense)}
-                              disabled={
-                                isSaving ||
-                                !editState.description.trim() ||
-                                (!editState.plannedAmount && !(editState.amount && editState.date)) ||
-                                (!!editState.amount !== !!editState.date)
-                              }
-                              className="p-1.5 rounded text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 disabled:opacity-40 transition-colors"
-                              title="Guardar"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                              </svg>
-                            </button>
-                            <button
-                              onClick={cancelEditing}
-                              disabled={isSaving}
-                              className="p-1.5 rounded text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 transition-colors"
-                              title="Cancelar"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                              </svg>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  const isPlannedOnly = expense.executionStatus === 'planned';
-
-                  return (
-                    <tr
-                      key={expense.id}
-                      className={`transition-colors duration-500 group ${
-                        highlightedId === expense.id
-                          ? 'bg-green-100 dark:bg-green-900/30'
-                          : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'
-                      }`}
-                    >
-                      <td className="px-4 py-3 text-gray-900 dark:text-white">
-                        <div className="flex items-center gap-2">
-                          <span>{expense.description}</span>
-                          {expense.debt && (
-                            <span
-                              className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400"
-                              title="Cuota generada automáticamente por una deuda — editable, pero se desincroniza del valor de la deuda hasta la próxima regeneración"
-                            >
-                              Deuda
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${TYPE_COLORS[expense.type]}`}>
-                            {TYPE_LABELS[expense.type]}
-                          </span>
-                          {expense.type === ExpenseType.AHORRO && (
-                            <SavingsMovementBadge movement={expense.savingsMovement} />
-                          )}
-                        </div>
-                        {expense.savingsGoal && (
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                            Meta: {expense.savingsGoal.name}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                        {expense.plannedAmount != null ? COP.format(expense.plannedAmount) : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                        {expense.amount != null ? COP.format(expense.amount) : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                        {expense.paymentDate ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                        {expense.date ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          {isPlannedOnly && (
-                            <button
-                              onClick={() => startRegisteringExecution(expense)}
-                              disabled={!!editingExpenseId}
-                              className="text-gray-400 dark:text-gray-500 hover:text-green-600 dark:hover:text-green-400 p-1 rounded hover:bg-green-50 dark:hover:bg-green-900/20 disabled:opacity-30 transition-colors"
-                              title="Registrar ejecución"
-                            >
-                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                              </svg>
-                            </button>
-                          )}
-                          <button
-                            onClick={() => startEditing(expense)}
-                            disabled={!!editingExpenseId}
-                            className="text-gray-400 dark:text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20 disabled:opacity-30 transition-colors"
-                            title="Editar gasto"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487z" />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={() => setExpenseToDelete(expense)}
-                            disabled={!!editingExpenseId}
-                            className="text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-30 transition-colors"
-                            title="Eliminar gasto"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-gray-50 dark:bg-gray-700/50 font-semibold">
-                  <td className="px-4 py-3 text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400" colSpan={2}>Total</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">{COP.format(plannedTotal)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">{COP.format(budget.executedTotal ?? 0)}</td>
-                  <td colSpan={3} />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-
-        <div className="px-4 py-4 border-t border-gray-100 dark:border-gray-700">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-3">Agregar gasto planeado</p>
-          <PlannedExpenseForm budgetId={id!} onSubmit={handleAddPlannedExpense} loading={isAddingExpense} />
-        </div>
-      </div>
+      <BudgetIncomesSection period={budget} incomes={budget.incomes ?? []} totalIncome={totalIncome} />
 
       {editModalOpen && (
-        <Modal title="Editar presupuesto" onClose={() => setEditModalOpen(false)}>
-          <BudgetForm
-            initial={budget}
-            onSubmit={handleUpdateBudget}
-            onCancel={() => setEditModalOpen(false)}
-            loading={isUpdating}
-          />
+        <Modal title="Editar presupuesto" onClose={closeEditModal}>
+          <div className="space-y-4">
+            {editError && (
+              <div role="alert" className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-sm text-red-700 dark:text-red-300">
+                {editError}
+              </div>
+            )}
+            <BudgetForm
+              initial={budget}
+              onSubmit={handleUpdateBudget}
+              onCancel={closeEditModal}
+              loading={isUpdating}
+            />
+          </div>
         </Modal>
       )}
 
@@ -714,18 +348,6 @@ function BudgetDetailContent() {
           </div>
         </Modal>
       )}
-
-      <ConfirmDialog
-        open={!!expenseToDelete}
-        title="Eliminar gasto"
-        message={`¿Eliminar "${expenseToDelete?.description}"? Esta acción no se puede deshacer.`}
-        confirmLabel="Eliminar"
-        onConfirm={() =>
-          deleteExpense(expenseToDelete!.id, { onSuccess: () => setExpenseToDelete(null) })
-        }
-        onCancel={() => setExpenseToDelete(null)}
-        loading={isDeletingExpense}
-      />
     </div>
   );
 }
