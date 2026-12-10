@@ -1,4 +1,4 @@
-# spec-040 — [NOT STARTED] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
+# spec-040 — [IN PROGRESS] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -217,50 +217,50 @@ presupuesto, que se crea solo si hace falta.
 - [x] Auditoría de pruebas existentes afectadas por la nueva regla (listada en "Pruebas asociadas")
 
 ### Fase 1 — Backend: auto-creación de presupuesto
-- [ ] `budget-calendar.util.ts`: `findOrCreateBudget` con `ON CONFLICT DO NOTHING` + `findOrCreateBudgetForDate` (T5)
-- [ ] `expenses.service.ts`: `create` (helper / 400 sin `date` ni `budgetId`), `update` (T2, T3), `duplicate` (helper con `destDate` o `(year, month)`); todo en transacción
-- [ ] `incomes.service.ts`: `create` y `update` con helper en transacción
-- [ ] `debts.service.ts → payOff()` y `savings-goals.service.ts → purchase()` con helper
-- [ ] Ajustar las pruebas autorizadas (decisión 7) y registrar cada cambio
+- [x] `budget-calendar.util.ts`: `findOrCreateBudget` con `ON CONFLICT DO NOTHING` + `findOrCreateBudgetForDate` (T5)
+- [x] `expenses.service.ts`: `create` (helper / 400 sin `date` ni `budgetId`), `update` (T2, T3), `duplicate` (helper con `destDate` o `(year, month)`); todo en transacción
+- [x] `incomes.service.ts`: `create` y `update` con helper en transacción
+- [x] `debts.service.ts → payOff()` y `savings-goals.service.ts → purchase()` con helper
+- [x] Ajustar las pruebas autorizadas (decisión 7) y registrar cada cambio
 
 ### Fase 2 — Backend: presupuestos
-- [ ] `budgets.service.ts → create()`: 409 previo (T4)
-- [ ] `findOne()`: `incomes[]` del mes, ordenados por `date` y `createdAt`
-- [ ] `duplicate()`: copia dentro del destino existente (decisión 6), conservando nombre y gastos
-- [ ] Swagger de `expenses`, `incomes` y `budgets`
+- [x] `budgets.service.ts → create()`: 409 previo (T4)
+- [x] `findOne()`: `incomes[]` del mes, ordenados por `date` y `createdAt`
+- [x] `duplicate()`: copia dentro del destino existente (decisión 6), conservando nombre y gastos
+- [x] Swagger de `expenses`, `incomes` y `budgets`
 
 ### Fase 3 — Migración de datos
-- [ ] `1787100000005-LinkExpensesAndIncomesToBudgets` con conteos antes/después y `down()` justificado
+- [x] `1787100000005-LinkExpensesAndIncomesToBudgets` con conteos antes/después y `down()` justificado
 - [ ] Verificación local: 0 gastos sin `budgetId`; todo mes con ingresos tiene presupuesto; totales de gastos e ingresos sin cambio
 
 ### Fase 4 — Eliminación de CDTs (backend)
-- [ ] `1787100000006-DropCdts` (`down()` recrea la tabla vacía)
-- [ ] Borrar entidad, servicio, controlador y DTOs; limpiar `finances.module.ts`
+- [x] `1787100000006-DropCdts` (`down()` recrea la tabla vacía)
+- [x] Borrar entidad, servicio, controlador y DTOs; limpiar `finances.module.ts`
 
 ### Fase 5 — Frontend
-- [ ] Releer `frontend/DESIGN.md` (chips de tipo y de movimiento) antes de escribir UI
-- [ ] `types/index.ts`, `useIncomes` (invalidar `['budgets']`), borrar `useCdts` y `cdts.service`
-- [ ] `budget-detail/BudgetExpensesTable.tsx`: tabla actual + búsqueda, filtro de estado, tarjeta (chip + selector), "Duplicar" (`DuplicateExpenseForm`), vaciado de campos (decisión 8); respetar T3 de spec-039 (aporte materializado)
-- [ ] `budget-detail/BudgetIncomesSection.tsx`: lista y CRUD con `IncomeForm` + `ConfirmDialog`; aviso si la fecha cae en otro mes
-- [ ] "Registrar gasto" con `ExpenseForm` (`budgetId` explícito, `executed` por defecto, fecha precargada: hoy si es el mes en curso, si no el día 1; aviso T1)
-- [ ] `BudgetsView`: texto del `ConfirmDialog` de borrado
-- [ ] `App.tsx` (redirecciones T6), `Sidebar`, `FinancesDashboard`, `usePageTitle`
-- [ ] Borrar `ExpensesView`, `IncomesView`, `CdtsView`, `ExpenseCard`, `CdtCard`, `CdtForm`
-- [ ] `npm run build` y `npm run lint` sin referencias colgantes
+- [x] Releer `frontend/DESIGN.md` (chips de tipo y de movimiento) antes de escribir UI
+- [x] `types/index.ts`, `useIncomes` (invalidar `['budgets']`), borrar `useCdts` y `cdts.service`
+- [x] `budget-detail/BudgetExpensesTable.tsx`: tabla actual + búsqueda, filtro de estado, tarjeta (chip + selector), "Duplicar" (`DuplicateExpenseForm`), vaciado de campos (decisión 8); respetar T3 de spec-039 (aporte materializado)
+- [x] `budget-detail/BudgetIncomesSection.tsx`: lista y CRUD con `IncomeForm` + `ConfirmDialog`; aviso si la fecha cae en otro mes
+- [x] "Registrar gasto" con `ExpenseForm` (`budgetId` explícito, `executed` por defecto, fecha precargada: hoy si es el mes en curso, si no el día 1; aviso T1)
+- [x] `BudgetsView`: texto del `ConfirmDialog` de borrado
+- [x] `App.tsx` (redirecciones T6), `Sidebar`, `FinancesDashboard`, `usePageTitle`
+- [x] Borrar `ExpensesView`, `IncomesView`, `CdtsView`, `ExpenseCard`, `CdtCard`, `CdtForm`
+- [x] `npm run build` y `npm run lint` sin referencias colgantes (quedan 3 errores de lint previos en `Login.tsx` y `auth.service.ts`)
 
 ### Fase 6 — MCP: actualizar `todo-api`
 > Delegar a `@mcp-builder`. Antes de la fase de pruebas e2e.
-- [ ] Eliminar `registerCdtTools`, la inyección de `CdtsService` y su import
-- [ ] Actualizar descripciones de las tools de la tabla de "Evaluación MCP"; `.refine()` en `create_expense`
-- [ ] Actualizar `docs/mcps/README.md`
-- [ ] Actualizar `docs/mcps/finanzas-personales.system-prompt.md` y `finanzas-personales.capacidades.md`
+- [x] Eliminar `registerCdtTools`, la inyección de `CdtsService` y su import
+- [x] Actualizar descripciones de las tools de la tabla de "Evaluación MCP"; `.refine()` en `create_expense`
+- [x] Actualizar `docs/mcps/README.md`
+- [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md` y `finanzas-personales.capacidades.md`
 - [ ] Verificar por JSON-RPC (`tools/list` sin `*_cdt*` + casos TC-MCP-040), respetando el rate limit de 10 req/min
 
 ### Fase 7 — Documentación técnica
-- [ ] `CLAUDE.md` raíz: contexto, rutas y entidades sin CDTs
-- [ ] `backend/CLAUDE.md`: rutas, entidad `Cdt`, migraciones, "auto-vínculo" → auto-creación, `payOff`, tabla de tools
-- [ ] `frontend/CLAUDE.md`: rutas, componentes, descripción de `BudgetDetailView`
-- [ ] `spec/backlog.md`: cerrar como obsoletos los ítems de `ExpenseCard` "Sin presupuesto", `paymentDate` en `ExpensesView`, lint de `ExpensesView.tsx:151` y la edición inline de spec-038
+- [x] `CLAUDE.md` raíz: contexto, rutas y entidades sin CDTs
+- [x] `backend/CLAUDE.md`: rutas, entidad `Cdt`, migraciones, "auto-vínculo" → auto-creación, `payOff`, tabla de tools
+- [x] `frontend/CLAUDE.md`: rutas, componentes, descripción de `BudgetDetailView`
+- [x] `spec/backlog.md`: cerrar como obsoletos los ítems de `ExpenseCard` "Sin presupuesto", `paymentDate` en `ExpensesView`, lint de `ExpensesView.tsx:151` y la edición inline de spec-038
 
 ### Fase 8 — Pruebas y revisión
 - [ ] `@reviewer`
@@ -277,6 +277,18 @@ Despliegue, paso 2).
 
 > Registrar aquí cada aserción de pruebas existentes ajustada (decisión 7) y
 > cualquier desviación aprobada.
+
+- `e2e-035` AC-2 ("solo planeado"): ahora crea un presupuesto y envía `budgetId` (regla 5).
+- `e2e-035` AC-3: el caso "deja budgetId null" pasa a "crea el presupuesto del mes".
+- `e2e-035` AC-7: los orígenes plan-only llevan `budgetId`; el destino sin presupuesto ahora lo crea.
+- `e2e-039` AC-6 y AC-8: los aportes y retiros solo planeados llevan `budgetId`.
+- `expenses.service.duplicate.spec.ts`: el mock del repositorio expone `manager.transaction`.
+  `expenses.service.spec.ts` no necesitó cambios.
+- Hallazgo de `@reviewer`: duplicar un presupuesto sobre su propio mes responde 400 (antes lo
+  impedía el 409); caso añadido al e2e-040.
+- `ExpenseForm` recibe, además de `budgetId`, la prop `period` (mes del presupuesto) para la fecha
+  por defecto y el aviso T1.
+- `BudgetsView` muestra el 409 al crear un presupuesto de un mes ocupado (antes el error no se capturaba).
 
 ## Criterios de aceptación
 
@@ -315,5 +327,5 @@ Despliegue, paso 2).
 
 ## Aprobación de implementación
 > Claude no escribe código de implementación hasta que esta sección esté marcada.
-- [ ] Paquete (spec + pruebas) aprobado por el usuario
-- **Fecha de aprobación:** {{fecha}}
+- [x] Paquete (spec + pruebas) aprobado por el usuario
+- **Fecha de aprobación:** 2026-12-10

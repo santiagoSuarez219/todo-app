@@ -111,7 +111,7 @@ skill es una carpeta con su propio `SKILL.md`.
 App personal de gestión de actividades, proyectos y finanzas personales.
 Permite crear, organizar y hacer seguimiento de tareas con atributos como
 prioridad, energía, tipo, fechas, subtareas y recurrencia, así como registrar
-gastos, ingresos, cuentas, tarjetas de crédito, CDTs, presupuestos, deudas y
+gastos, ingresos, cuentas, tarjetas de crédito, presupuestos, deudas y
 una lista de deseos. Incluye un servidor MCP (`todo-api`) para integración
 con asistentes de IA — ver `docs/mcps/README.md`.
 Estado actual: MVP en desarrollo activo.
@@ -265,7 +265,7 @@ API REST propia (NestJS), sin dependencias de APIs externas de terceros.
 | POST   | `/auth/login`           | Login del usuario único (JWT)    |
 | GET/POST/PATCH/DELETE | `/projects` | CRUD de proyectos |
 | GET/POST/PATCH/DELETE | `/activities` | CRUD de actividades, subtareas y plantillas recurrentes |
-| GET/POST/PATCH/DELETE | `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/cdts`, `/budgets`, `/debts` | CRUD estándar por recurso financiero |
+| GET/POST/PATCH/DELETE | `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/budgets`, `/debts` | CRUD estándar por recurso financiero |
 | GET/PATCH/POST/DELETE | `/finances/savings/{summary,fund,goals}` | Ahorros: saldos, fondo general y metas de compra (spec-039) |
 
 > Detalle completo de rutas, entidades, lógica de negocio y tools MCP: ver
@@ -284,7 +284,7 @@ API REST propia (NestJS), sin dependencias de APIs externas de terceros.
 src/
 ├── activities/      # Actividades, subtareas y recurrencia (controller, service, entity, DTOs, cron)
 ├── projects/        # Módulo de proyectos (controller, service, entity, DTOs)
-├── finances/        # Gastos, ingresos, compras, cuentas, tarjetas, CDTs, presupuestos, deudas
+├── finances/        # Gastos, ingresos, compras, cuentas, tarjetas, presupuestos, deudas
 ├── mcp/             # Servidor MCP (tools para integración con IA)
 ├── auth/            # Login JWT del usuario único (spec-021)
 ├── common/          # Interceptors, filtros, pipes y enums globales
@@ -328,7 +328,7 @@ src/
 > `backend/CLAUDE.md` para el detalle completo de la entidad).
 
 **Finanzas** (módulo `finances/`) — detalle completo en `backend/CLAUDE.md`:
-`Expense`, `Income`, `Purchase`, `Account`, `CreditCard`, `Cdt`,
+`Expense`, `Income`, `Purchase`, `Account`, `CreditCard`,
 `Budget`/`BudgetItem`, `Debt`, `SavingsGoal`/`SavingsFund` (spec-039; los gastos `ahorro` son aporte o retiro).
 
 ---

@@ -43,7 +43,7 @@ Leer el archivo del agente antes de invocarlo. Las skills de apoyo
 
 SPA del proyecto ToDo: gestión de proyectos, actividades (con subtareas y
 recurrencia) y finanzas personales (gastos, ingresos, cuentas, tarjetas de
-crédito, CDTs, presupuestos, deudas, lista de deseos). Consume la API REST
+crédito, presupuestos, deudas, lista de deseos). Consume la API REST
 del backend (`backend/`). Estado actual: MVP en desarrollo activo.
 
 ---
@@ -150,9 +150,9 @@ de rutas y lógica de negocio: ver `backend/CLAUDE.md`.
 
 **Paginación** — query params: `page` (default 1) · `limit` (default 20, max 100)
 
-### Finanzas — `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/cdts`, `/budgets`, `/debts`
+### Finanzas — `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/budgets`, `/debts`
 
-CRUD estándar por recurso, más `GET /cdts/active`, `GET /budgets/monthly-summary?year=&month=`,
+CRUD estándar por recurso, más `GET /budgets/monthly-summary?year=&month=`,
 `POST /debts/:id/pay-off` (pago total) y `POST /debts/:id/sync-budget-items`
 — desde spec-026 no existe pago de cuota individual. Desde spec-035 no
 existen `POST/PATCH/DELETE /budgets/:id/items[...]`: un ítem de presupuesto
@@ -208,12 +208,12 @@ Pages
 | `/activities/backlog` | `BacklogView` | Actividades sin fecha |
 | `/activities/schedule` | `ScheduleView` | Cronograma — calendario mensual |
 | `/finances` | `FinancesDashboard` | Overview financiero |
-| `/finances/expenses` | `ExpensesView` | Gastos |
-| `/finances/incomes` | `IncomesView` | Ingresos |
+| `/finances/expenses` | `CurrentBudgetRedirect` | Redirige al presupuesto del mes (spec-040) |
+| `/finances/incomes` | `CurrentBudgetRedirect` | Redirige al presupuesto del mes (spec-040) |
 | `/finances/purchases` | `PurchasesView` | Lista de deseos |
 | `/finances/accounts` | `AccountsView` | Cuentas |
 | `/finances/credit-cards` | `CreditCardsView` | Tarjetas de crédito |
-| `/finances/cdts` | `CdtsView` | CDTs |
+| `/finances/cdts` | `Navigate` | Redirige a `/finances` (spec-040) |
 | `/finances/budgets` | `BudgetsView` | Presupuestos |
 | `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto — botones anterior/siguiente (spec-038, vienen en `previousBudget`/`nextBudget`), gastos ordenados por el backend, columnas "Fecha de pago" y "Fecha ejecución", resaltado ≈1,5 s de la fila guardada; el wrapper usa `key={id}` para reiniciar el estado local al cambiar de presupuesto |
 | `/finances/debts` | `DebtsView` | Deudas |
@@ -274,7 +274,7 @@ interface Activity {
 ```
 
 Las entidades y DTOs financieros (`Expense`, `Income`, `Purchase`, `Account`,
-`CreditCard`, `Cdt`, `Budget`, `Debt`, `MonthlySummary`, `CardTotal`) viven en
+`CreditCard`, `Budget`, `Debt`, `MonthlySummary`, `CardTotal`) viven en
 el mismo archivo — consultarlo directamente antes de asumir un shape, no
 reproducirlo aquí para evitar que ambos se desincronicen. Desde spec-035 no
 existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
@@ -314,8 +314,15 @@ Desde spec-039 `Expense` suma `savingsMovement` y `savingsGoal: {id,name}|null`;
   estado de UI sin contraparte en el backend).
 
 ### Finanzas (`components/finances/`)
-- Un `*Card.tsx` + `*Form.tsx` por recurso: `Account`, `CreditCard`, `Cdt`,
-  `Debt`, `Expense`, `Income`, `Purchase`, más `BudgetForm.tsx`.
+- Un `*Card.tsx` + `*Form.tsx` por recurso: `Account`, `CreditCard`,
+  `Debt`, `Income`, `Purchase`, más `ExpenseForm.tsx` y `BudgetForm.tsx`.
+- **Presupuesto unificado (spec-040):** `BudgetDetailView` orquesta
+  `pages/finances/budget-detail/`: `BudgetExpensesTable` (registrar, buscar,
+  filtrar, editar —vaciar un campo envía `null`—, duplicar y borrar gastos),
+  `BudgetIncomesSection` (CRUD de ingresos del mes, que llegan en
+  `budget.incomes`), `CurrentBudgetRedirect` y `expenseDisplay.ts`. Utilidades
+  de mes en `lib/budgetPeriod.ts`. Las mutations de ingresos invalidan
+  `['budgets']`.
 - `PlannedExpenseForm.tsx` (spec-035, reemplaza a `BudgetItemForm.tsx`):
   agrega un gasto planeado a un presupuesto — crea un `Expense` con
   `plannedAmount` + `budgetId`, sin `amount`/`date`. Desde spec-038 incluye
@@ -329,7 +336,7 @@ Desde spec-039 `Expense` suma `savingsMovement` y `savingsGoal: {id,name}|null`;
     `SavingsMovementBadge` (chip aporte ↑ / retiro ↓, ver `DESIGN.md`).
   - `ExpenseForm`/`PlannedExpenseForm`: con tipo `ahorro` muestran el selector
     Aporte/Retiro y la meta activa opcional; ambos se limpian al salir de `ahorro`.
-  - `ExpenseCard` y `BudgetDetailView`: badge de movimiento y "Meta: <nombre>";
+  - `BudgetExpensesTable`: badge de movimiento y "Meta: <nombre>";
     en la edición inline el tipo y el movimiento se bloquean en un aporte
     materializado (`isMaterializedContribution` en `lib/savings.ts`, regla T3).
   - `BudgetDetailView`: bloque "A sacar de ahorros este mes" (planeado /
