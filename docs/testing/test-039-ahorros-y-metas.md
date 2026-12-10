@@ -43,7 +43,7 @@
 
 ### TC-039-001 — Navegar a Ahorros desde el sidebar y el dashboard (AC-17)
 **Precondición:** Migración y backend de spec-039 en marcha; sesión iniciada.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** — (navegación)
 **Pasos:**
 1. Abrir `/finances` (dashboard de finanzas).
 2. Ubicar la tarjeta de Ahorros y pulsarla.
@@ -54,7 +54,7 @@
 
 ### TC-039-002 — Registrar y editar el saldo inicial del fondo general (AC-5)
 **Precondición:** Entrar a `/finances/savings`. Anotar el saldo inicial actual para restaurarlo al final.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** saldo inicial del fondo
 **Pasos:**
 1. Abrir el editor del saldo inicial.
 2. Ingresar un valor (ej. 1.000.000) y una fecha y guardar.
@@ -67,7 +67,7 @@
 
 ### TC-039-003 — Registrar un aporte desde el formulario de gasto
 **Precondición:** Presupuesto `[TEST-039]` de un mes lejano existente.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Presupuesto 6/2028 (IDs en la tabla de datos)
 **Pasos:**
 1. Abrir el formulario de gasto (o gasto planeado) y elegir el tipo `ahorro`.
 2. Observar el selector Aporte/Retiro y el selector de meta.
@@ -79,7 +79,7 @@
 
 ### TC-039-004 — Registrar un retiro desde el formulario de gasto, con y sin meta
 **Precondición:** Una meta activa y su saldo conocidos.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Retiros" (IDs en la tabla de datos)
 **Pasos:**
 1. Crear un gasto tipo `ahorro`, movimiento Retiro, sin meta, con monto ejecutado.
 2. Crear otro gasto `ahorro` Retiro vinculado a la meta activa.
@@ -90,7 +90,7 @@
 
 ### TC-039-005 — Cambiar aporte/retiro desde la edición inline del presupuesto
 **Precondición:** Presupuesto `[TEST-039]` con un gasto `ahorro` suelto.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Presupuesto 7/2028 y gasto "Aporte suelto" (IDs en la tabla de datos)
 **Pasos:**
 1. Abrir el detalle del presupuesto y pulsar "Editar gasto" en el gasto `ahorro`.
 2. Cambiar el movimiento de Aporte a Retiro y guardar.
@@ -101,7 +101,7 @@
 
 ### TC-039-006 — Bloque "A sacar de ahorros este mes" y totales sin retiros (AC-4, AC-17)
 **Precondición:** Presupuesto `[TEST-039]` con un aporte planeado de 100000, un retiro planeado de 300000 y otro retiro ejecutado (uno con tarjeta si es posible).
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Presupuesto 8/2028, sus gastos y la tarjeta (IDs en la tabla de datos)
 **Pasos:**
 1. Abrir el detalle del presupuesto.
 2. Revisar el bloque "A sacar de ahorros este mes" (planeado, ejecutado, pendiente).
@@ -114,7 +114,7 @@
 
 ### TC-039-007 — Crear una meta suelta
 **Precondición:** Saldo y presupuestos del rango conocidos.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** meta "TC007 meta", creada durante el caso (IDs en la tabla de datos)
 **Pasos:**
 1. En `/finances/savings` pulsar crear meta.
 2. Ingresar nombre, objetivo 1.000.000, 3 meses y mes/año de inicio futuros.
@@ -126,7 +126,7 @@
 
 ### TC-039-008 — Crear una meta desde un deseo (AC-15, AC-17)
 **Precondición:** Deseo `[TEST-039]` pendiente en la lista de deseos.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Deseo "Deseo para crear meta" (IDs en la tabla de datos)
 **Pasos:**
 1. Ir a la lista de deseos y pulsar "Crear meta" en el deseo.
 2. Verificar nombre y objetivo precargados; ajustar meses e inicio y guardar.
@@ -137,7 +137,7 @@
 
 ### TC-039-009 — Detalle de meta: progreso, calendario y acciones
 **Precondición:** Meta con 1 aporte ejecutado y 2 planeados.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Detalle y edicion" (IDs en la tabla de datos)
 **Pasos:**
 1. Abrir la meta desde `/finances/savings`.
 2. Revisar el progreso, el calendario de aportes y los movimientos.
@@ -148,7 +148,7 @@
 
 ### TC-039-010 — Editar una meta: objetivo, calendario y nombre (AC-9)
 **Precondición:** Meta activa con el aporte del mes en curso y varios meses futuros.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Metas "Detalle y edicion" y "Sin meses futuros" (IDs en la tabla de datos)
 **Pasos:**
 1. Editar el objetivo a un valor mayor y guardar.
 2. Revisar el calendario.
@@ -160,7 +160,7 @@
 
 ### TC-039-011 — Registrar compra con sobrante (AC-12, AC-13)
 **Precondición:** Meta activa con saldo ejecutado 300000 y un deseo vinculado.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Sobrante" y su deseo (IDs en la tabla de datos)
 **Pasos:**
 1. En el detalle pulsar "Registrar compra".
 2. Observar el saldo de la meta y el ajuste estimado al fondo.
@@ -171,7 +171,7 @@
 
 ### TC-039-012 — Registrar compra con faltante (AC-12, AC-13)
 **Precondición:** Meta activa con saldo ejecutado 300000.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Faltante" (IDs en la tabla de datos)
 **Pasos:**
 1. Registrar la compra con un monto real mayor (ej. 400000).
 **Resultado esperado:** El ajuste estimado muestra -100.000; tras confirmar aparece "Cubierto por el fondo: 100.000" y el fondo general baja 100.000.
@@ -180,7 +180,7 @@
 
 ### TC-039-013 — Cancelar una meta (AC-14)
 **Precondición:** Meta activa con 1 aporte ejecutado y un deseo vinculado.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Cancelar" y su deseo (IDs en la tabla de datos)
 **Pasos:**
 1. En el detalle pulsar "Cancelar" y confirmar.
 2. Revisar el presupuesto, `/finances/savings` y el deseo.
@@ -190,7 +190,7 @@
 
 ### TC-039-014 — Eliminar una meta con ConfirmDialog (AC-11)
 **Precondición:** Meta con aporte del mes en curso, aportes futuros y un retiro vinculado.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Meta "Eliminar" y su retiro (IDs en la tabla de datos)
 **Pasos:**
 1. Pulsar "Eliminar" y leer el diálogo.
 2. Cancelar el diálogo y verificar que no pasa nada.
@@ -202,7 +202,7 @@
 
 ### TC-039-015 — Aporte materializado: tipo bloqueado en la edición inline (AC-10)
 **Precondición:** Presupuesto con un aporte de meta materializado.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Presupuesto Enero 2027, meta "Detalle y edicion" (IDs en la tabla de datos)
 **Pasos:**
 1. Abrir el presupuesto y pulsar "Editar gasto" en el aporte de la meta.
 2. Revisar los campos tipo, movimiento y meta.
@@ -214,7 +214,7 @@
 
 ### TC-039-016 — Borrar un presupuesto advierte sobre los aportes de meta
 **Precondición:** Presupuesto con aportes de meta.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** Presupuesto Enero 2027 (IDs en la tabla de datos)
 **Pasos:**
 1. Pulsar eliminar presupuesto y leer la advertencia.
 2. Cancelar.
@@ -224,7 +224,7 @@
 
 ### TC-039-017 — Chips de movimiento y de meta en las tarjetas de gasto
 **Precondición:** Un aporte, un retiro y un gasto vinculado a una meta.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** gastos creados para TC-003 a TC-014 (IDs en la tabla de datos)
 **Pasos:**
 1. Revisar la lista de gastos y el presupuesto.
 **Resultado esperado:** El aporte usa el chip verde de `ahorro` con ↑, el retiro un chip neutro con borde y ↓, y los vinculados muestran el nombre de la meta. Contraste legible.
@@ -233,7 +233,7 @@
 
 ### TC-039-018 — Modo oscuro en Ahorros, detalle de meta y formularios
 **Precondición:** Tema oscuro activado.
-**Datos de prueba usados:** `{{id}}`
+**Datos de prueba usados:** los de los casos anteriores (IDs en la tabla de datos)
 **Pasos:**
 1. Recorrer `/finances/savings`, el detalle de meta, los formularios de meta/compra/saldo, el bloque "A sacar de ahorros" y los chips.
 **Resultado esperado:** Todos los elementos son legibles, con contraste suficiente y sin colores rotos; los botones deshabilitados se distinguen.

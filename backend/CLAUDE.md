@@ -662,17 +662,21 @@ Si se envía `parentId` en una actividad de tipo `reminder`, `sanitizeByType` lo
   (`findOrCreateBudget`, compartido con deudas). El último aporte absorbe el
   redondeo: la suma es exactamente el objetivo.
 - **Aporte materializado** (meta + `installmentNumber`): no se puede cambiar
-  `type`, `savingsMovement` ni `savingsGoalId` (400); monto, fechas y
+  `type`, `savingsMovement`, `savingsGoalId` ni `budgetId` (400); monto, fechas y
   ejecución sí.
 - `update`: si cambia objetivo/calendario redistribuye lo que falta
   (objetivo − aportes de meses ≤ actual) entre los meses futuros (400 si no
-  quedan); un cambio de nombre/`totalMonths` reescribe la descripción de todos
+  quedan). Un aporte futuro ya ejecutado se conserva y cuenta como
+  comprometido; los recreados toman los números libres más bajos. `null` en un
+  campo distinto de `notes` → 400. Un cambio de nombre/`totalMonths` reescribe la descripción de todos
   los aportes. `remove`: los aportes de meses ≤ actual y los retiros quedan
-  desasociados (pasan al fondo), los futuros sin ejecutar se borran.
+  desasociados (pasan al fondo), los futuros sin ejecutar se borran (los
+  ejecutados también se desasocian).
 - `purchase`: crea **un** retiro ejecutado vinculado, borra los aportes sin
   ejecutar del mes en curso en adelante, marca `completada` y el deseo
   vinculado `comprado`; `fundAdjustment` = saldo de la meta − monto real
-  (positivo: sobrante al fondo; negativo: faltante cubierto por el fondo).
+  (positivo: sobrante al fondo; negativo: faltante cubierto por el fondo). Solo
+  un deseo todavía `pendiente` pasa a `comprado`.
   `cancel` borra esos mismos aportes y marca `cancelada`. Ambas son 400 si la
   meta no está activa.
 - `budgets.duplicate()` no copia los movimientos con meta y conserva
