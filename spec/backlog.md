@@ -421,4 +421,3 @@
 - Bloqueo bidireccional entre `Expense` y su registro de vehículo (hoy editar
   el gasto desde el presupuesto no actualiza el registro).
 - `vehicleId` en metas de ahorro.
-- Entrada de Vehículos en el Tabbar móvil.

@@ -69,7 +69,9 @@ peajes/parqueadero) en el presupuesto, y permita editar los precios variables.
   `recalculateWithCurrentPrices: true`.
 - **D8.** Ruta frontend `/vehicles` **fuera** de `FinancesLayout` (usable en
   móvil). Entrada en Sidebar (bloque Finanzas) y en `FinancesDashboard`. El
-  Tabbar no cambia.
+  Tabbar móvil gana la entrada "Vehículos" (cambio aprobado por el usuario el
+  2026-12-10, durante la implementación: sin ella no había cómo llegar a la
+  sección desde el celular).
 - El rendimiento real de los tanqueos **solo se muestra** como comparación; no
   reescribe los rendimientos configurados.
 - `updateCatalogPrice` al registrar un mantenimiento: default `false` en la API,
@@ -97,7 +99,6 @@ peajes/parqueadero) en el presupuesto, y permita editar los precios variables.
 - Importar trayectos desde GPS / Google Maps.
 - Bloqueo bidireccional entre `Expense` y su registro de vehículo.
 - `vehicleId` en metas de ahorro.
-- Entrada en el Tabbar móvil.
 
 ## Impacto en el sistema
 

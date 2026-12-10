@@ -55,8 +55,8 @@
 1. Abrir el menú lateral y revisar el bloque Finanzas.
 2. Abrir `/finances` y revisar las tarjetas.
 3. Hacer clic en "Vehículos" desde cada lugar.
-4. En móvil, revisar que el Tabbar no cambió.
-**Resultado esperado:** "Vehículos" aparece en el Sidebar (bloque Finanzas) y como tarjeta del dashboard; ambos llevan a `/vehicles`, que se muestra fuera del layout de Finanzas. El Tabbar móvil no tiene entrada nueva.
+4. En móvil (ancho ~360px), tocar "Vehículos" en el Tabbar y revisar que el botón + sigue centrado y que ningún rótulo se corta.
+**Resultado esperado:** "Vehículos" aparece en el Sidebar (bloque Finanzas) y como tarjeta del dashboard; ambos llevan a `/vehicles`, que se muestra fuera del layout de Finanzas. El Tabbar móvil tiene la entrada "Vehículos", que lleva a `/vehicles`.
 **Estado:** ⬜ Pendiente
 **Hallazgos:** 
 
