@@ -1184,7 +1184,7 @@ export class McpService {
       'update_expense',
       {
         description:
-          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). Send `budgetId: null` explicitly to detach the expense from its budget. Savings (spec-039): `savingsGoalId: null` unlinks the expense from its goal; changing `type` away from "ahorro" clears savingsMovement and savingsGoal. A contribution materialized by a savings goal is locked: changing its type, savingsMovement or savingsGoalId returns 400 (amounts, dates and plannedAmount can still be edited).',
+          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). Send `budgetId: null` explicitly to detach the expense from its budget. Savings (spec-039): `savingsGoalId: null` unlinks the expense from its goal; changing `type` away from "ahorro" clears savingsMovement and savingsGoal. A contribution materialized by a savings goal is locked: changing its type, savingsMovement, savingsGoalId or budgetId returns 400 (amounts, dates and plannedAmount can still be edited).',
         inputSchema: z
           .object({
             id: z.string().uuid().describe('Expense UUID'),
