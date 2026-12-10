@@ -1,4 +1,4 @@
-# spec-041 — [IN PROGRESS] Vehículos: trayectos, calculadora de costo y precios variables
+# spec-041 — [TESTING] Vehículos: trayectos, calculadora de costo y precios variables
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -389,6 +389,14 @@ Cambios a aplicar en la Fase 6 (no se editan ahora):
 
 Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle` (feliz, umbrales inválidos → `isError`); `update_vehicle` (archivar, `debtId: null`); `update_fuel_price` + `list_fuel_prices`; CRUD de catálogo con `wearCostPerKm = 60` (AC-3); `estimate_trip_cost` (AC-4, AC-5 incluyendo `NO_FUEL_PRICE` y `NO_DURATION`, y que no persiste); `create_vehicle_trip` (sin `Expense`, con extras = un `Expense`, sin precio → `isError`, vehículo inactivo → `isError`); `update_vehicle_trip` (snapshot vs `recalculateWithCurrentPrices`, extras a 0); `create_vehicle_refuel` (gasto + precio, odómetro inconsistente → `isError`, AC-11 con `list_vehicle_refuels`); `create_maintenance_record` (`updateCatalogPrice` con/sin `itemId`); `update_vehicle_refuel`/`update_maintenance_record` propagan al `Expense`; `get_vehicle_monthly_summary` con y sin `vehicleId` (AC-15); `create_expense`/`update_expense`/`list_expenses` con `vehicleId` (`null` desvincula, ahorro → `isError`, vehículo inexistente → `isError`); `tools/list` **no** contiene ninguna tool de borrado de vehículos (AC-19). Limpieza: no hay tools de borrado, así que los datos de prueba se eliminan vía REST (`DELETE /vehicles/:id`); `fuel_prices` no tiene DELETE, restaurar el precio anterior con `update_fuel_price`.
 
+**Ajustes de UI aprobados durante la implementación (2026-12-10)**
+- `GET /budgets/:id` marca `generatedByVehicle: true` en los gastos creados por
+  un tanqueo, mantenimiento o peaje; la UI les desactiva el selector de vehículo.
+- Calculadora: si el combustible no tiene precio y se escribe uno a mano, al
+  guardar el trayecto la app pregunta si lo registra como vigente
+  (`PUT /fuel-prices/:fuelType`) y después guarda. Sin precio escrito, no se
+  puede guardar.
+
 ## Fases de implementación
 
 ### Fase 0 — Paquete de aceptación (junto con el spec, en rojo)
@@ -402,7 +410,7 @@ Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle`
 - [x] `src/common/enums/fuel-type.enum.ts`.
 - [x] Entidades en `src/vehicles/entities/` (6).
 - [x] `Expense.vehicle` / `vehicleId` + índice.
-- [ ] Migración `src/migrations/<timestamp>-AddVehicles.ts`; verificar sin diff con `migration:generate`; probar `up`/`down`/`up` en local. _Escrita; sin ejecutar: no había Postgres disponible._
+- [x] Migración `src/migrations/<timestamp>-AddVehicles.ts`; verificar sin diff con `migration:generate`; probar `up`/`down`/`up` en local. _Verificada (up/down/up) en una rama de Neon, Postgres 18; sin diferencias de esquema atribuibles a este spec._
 
 ### Fase 2 — Backend: cálculo, vehículos, precios y catálogo
 - [x] `trip-cost.util.ts` y `refuel-efficiency.util.ts` (unit tests en verde).
@@ -442,14 +450,16 @@ Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle`
 - [x] `docs/mcps/README.md`: nota spec-041 (20 tools nuevas, 3 modificadas, sin borrados), conteos (91 tools, 64 financieras) y fila del anexo.
 - [x] `docs/mcps/finanzas-personales.system-prompt.md`: aplicar los cambios descritos en "Qué debe decir el system prompt" (rol, modelo de datos, tabla de tools, reglas de negocio, flujos, límites). `asistente-personal.system-prompt.md` no se toca.
 - [x] `docs/mcps/finanzas-personales.capacidades.md`: aplicar los cambios descritos en "Qué debe decir el anexo" (conteos, sección Vehículos, gastos, límites, trampas).
-- [ ] Verificar con `tools/list` y llamadas reales (`curl` a `/mcp` con `MCP_API_KEY`, en local) que cada una de las 20 tools y las 3 extendidas responde según contrato, incluidos los casos de error con `isError: true`; limpiar los datos de prueba vía REST (`DELETE /vehicles/:id`) y restaurar el precio de combustible previo. _Pendiente: sin base de datos; solo se verificó `tools/list` en memoria con servicios simulados._
-- [ ] Dejar el resultado de la verificación y los `TC-MCP-041-NNN` pendientes para `@tester`.
+- [x] Verificar con `tools/list` y llamadas reales (`curl` a `/mcp` con `MCP_API_KEY`, en local) que cada una de las 20 tools y las 3 extendidas responde según contrato, incluidos los casos de error con `isError: true`; limpiar los datos de prueba vía REST (`DELETE /vehicles/:id`) y restaurar el precio de combustible previo. _Verificado el 2026-12-10 contra la rama de Neon: 91 tools, 31 llamadas correctas (incluidos los errores con `isError`)._
+- [x] Dejar el resultado de la verificación y los `TC-MCP-041-NNN` pendientes para `@tester`.
 
 ### Fase 7 — Documentación técnica
 - [x] `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `CLAUDE.md` raíz (rutas y entidades), `spec/backlog.md`.
 
 ### Fase 8 — Pruebas y revisión
-- [ ] @tester: unit + e2e en verde. Ronda manual de `test-041`. @reviewer.
+- [x] Unit (207) y e2e del spec-041 en verde, contra la rama de Neon `test-spec-041`.
+- [x] @reviewer: aprobado sin bloqueantes (2026-12-10).
+- [ ] Ronda manual de `test-041` (usuario).
 
 ## Criterios de aceptación
 

@@ -129,4 +129,7 @@ export class Expense {
   // respuesta (ver "Semántica derivada" en spec-035). Sin @Column: TypeORM
   // lo ignora para persistencia, solo vive en memoria.
   executionStatus?: 'planned' | 'executed' | 'settled';
+
+  // No persistido (spec-041): lo calcula `GET /budgets/:id`.
+  generatedByVehicle?: boolean;
 }

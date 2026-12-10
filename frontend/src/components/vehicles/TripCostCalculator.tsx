@@ -4,9 +4,10 @@ import { ErrorBanner, Field } from './formParts';
 import { TripForm } from './TripForm';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useTripEstimate } from '../../hooks/vehicles/useVehicles';
+import { useUpsertFuelPrice } from '../../hooks/vehicles/useFuelPrices';
 import { useTripMutations } from '../../hooks/vehicles/useVehicleRecords';
 import { formatMoney } from '../../lib/savings';
-import { btnPrimary, cardCls, errorMessage, formatNumber, inputCls } from '../../lib/vehicles';
+import { btnPrimary, btnSecondary, cardCls, errorMessage, formatNumber, inputCls } from '../../lib/vehicles';
 import type { CreateTripDto, SpeedBand, TripEstimateDto, TripWarning, Vehicle } from '../../types';
 
 const BAND_LABELS: Record<SpeedBand, string> = {
@@ -50,6 +51,9 @@ export function TripCostCalculator({ vehicle, onSaved }: { vehicle: Vehicle; onS
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Trayecto en espera de que se confirme el precio escrito a mano.
+  const [pending, setPending] = useState<{ dto: CreateTripDto; price: number } | null>(null);
+  const upsertPrice = useUpsertFuelPrice();
   const debouncedKm = useDebounce(km);
   const debouncedMinutes = useDebounce(minutes);
   const debouncedPrice = useDebounce(price);
@@ -68,7 +72,30 @@ export function TripCostCalculator({ vehicle, onSaved }: { vehicle: Vehicle; onS
       : undefined;
   const money = (n: number | null) => (n == null ? '—' : formatMoney(n));
 
+  const manualPrice = needsPrice && Number(price) > 0 ? Number(price) : null;
+
   async function save(dto: CreateTripDto) {
+    if (manualPrice != null) {
+      setPending({ dto, price: manualPrice });
+      return;
+    }
+    await createTrip(dto);
+  }
+
+  async function registerPriceAndSave() {
+    if (!pending) return;
+    try {
+      setSaveError(null);
+      await upsertPrice.mutateAsync({ fuelType: vehicle.fuelType, dto: { pricePerGallon: pending.price } });
+    } catch (err) {
+      setSaveError(errorMessage(err, 'No se pudo registrar el precio'));
+      return;
+    }
+    await createTrip(pending.dto);
+    setPending(null);
+  }
+
+  async function createTrip(dto: CreateTripDto) {
     try {
       setSaveError(null);
       await create.mutateAsync(dto);
@@ -124,9 +151,12 @@ export function TripCostCalculator({ vehicle, onSaved }: { vehicle: Vehicle; onS
       </div>
 
       <div className="flex items-center gap-3 flex-wrap">
-        <button type="button" onClick={() => { setSaveError(null); setSaving(true); }} disabled={!estimate} className={btnPrimary}>
+        <button type="button" onClick={() => { setSaveError(null); setPending(null); setSaving(true); }} disabled={!estimate || (needsPrice && manualPrice == null)} className={btnPrimary}>
           Guardar como trayecto
         </button>
+        {needsPrice && manualPrice == null && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">Para guardar, escribe el precio por galón.</p>
+        )}
         {saved && <p role="status" className="text-xs text-green-700 dark:text-green-400">Trayecto guardado.</p>}
       </div>
 
@@ -134,7 +164,23 @@ export function TripCostCalculator({ vehicle, onSaved }: { vehicle: Vehicle; onS
         <Modal title="Guardar trayecto" onClose={() => setSaving(false)}>
           <div className="space-y-4">
             <ErrorBanner message={saveError} />
-            <TripForm defaults={input} onSubmit={save} onCancel={() => setSaving(false)} loading={create.isPending} />
+            {pending && (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-700 dark:text-gray-300">
+                  No hay precio registrado para {vehicle.fuelType}. ¿Registrar {formatMoney(pending.price)} por galón como precio vigente y guardar el trayecto? El precio aplica a todos los vehículos de ese combustible.
+                </p>
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setPending(null)} className={btnSecondary}>Volver</button>
+                  <button type="button" onClick={registerPriceAndSave} disabled={upsertPrice.isPending || create.isPending} className={btnPrimary}>
+                    Registrar y guardar
+                  </button>
+                </div>
+              </div>
+            )}
+            {/* Oculto (no desmontado) para no perder lo escrito. */}
+            <div className={pending ? 'hidden' : undefined}>
+              <TripForm defaults={input} onSubmit={save} onCancel={() => setSaving(false)} loading={create.isPending} />
+            </div>
           </div>
         </Modal>
       )}

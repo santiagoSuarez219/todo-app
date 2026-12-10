@@ -328,8 +328,13 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                               value={editState.vehicleId}
                               onChange={(e) => setEditState((s) => ({ ...s, vehicleId: e.target.value }))}
                               className={`${selectCls} w-full mt-1`}
-                              disabled={isSaving}
+                              disabled={isSaving || expense.generatedByVehicle}
                             />
+                          )}
+                          {expense.generatedByVehicle && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                              Lo creó un registro del vehículo: no se puede cambiar de vehículo.
+                            </p>
                           )}
                         </td>
                         <td className="px-4 py-2">

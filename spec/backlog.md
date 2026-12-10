@@ -421,3 +421,12 @@
 - Bloqueo bidireccional entre `Expense` y su registro de vehículo (hoy editar
   el gasto desde el presupuesto no actualiza el registro).
 - `vehicleId` en metas de ahorro.
+- Editar la fecha de un tanqueo o borrarlo no recalcula el precio vigente del
+  combustible: un tanqueo con fecha futura equivocada impide que los siguientes
+  lo actualicen hasta esa fecha. Se corrige a mano desde `/vehicles`.
+- `assertOdometer` corre fuera de la transacción: dos tanqueos simultáneos
+  pueden dejar odómetros incoherentes.
+- Al pasar un gasto generado a aporte de ahorro, el 400 habla del vehículo y no
+  del tipo.
+- e2e: `app.e2e` (`GET /`) y `auth.e2e` TC-014 fallan también en `development`;
+  `spec-039` es intermitente contra una base remota (tiempos de espera).

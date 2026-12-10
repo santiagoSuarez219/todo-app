@@ -1436,7 +1436,7 @@ describe('spec-041 — Vehículos, trayectos y costos (e2e)', () => {
       ).body.data;
       const exp = (await getExpense(r.expenseId).expect(200)).body.data;
       const d = await del(`/api/v1/finances/budgets/${exp.budget.id}`);
-      expect(d.status).toBe(204);
+      expect(d.status).toBe(200); // spec-035: devuelve el resumen de lo borrado
       const res = await get(
         `/api/v1/vehicles/${v.id}/maintenance-records/${r.id}`,
       ).expect(200);
@@ -1598,10 +1598,26 @@ describe('spec-041 — Vehículos, trayectos y costos (e2e)', () => {
         year: 2035,
       });
       expect(dup.status).toBe(201);
-      const copy = (await get(`/api/v1/finances/budgets/${dup.body.data.id}`).expect(200))
+      const copy = (await get(`/api/v1/finances/budgets/${dup.body.data.budget.id}`).expect(200))
         .body.data;
       const copied = (copy.expenses as any[]).filter((x) => x.vehicle?.id === v.id);
       expect(copied.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('GET /budgets/:id marca generatedByVehicle solo en los gastos generados', async () => {
+      await setFuelPrice('diesel', 11000, '2034-01-01');
+      const v = await mustCreateVehicle();
+      const refuel = (
+        await createRefuel(v.id, { odometer: 700, date: dateIn(2035, 11, 5) }).expect(201)
+      ).body.data;
+      const manual = (
+        await createExpense({ vehicleId: v.id, date: dateIn(2035, 11, 6) }).expect(201)
+      ).body.data;
+      const b = (await get(`/api/v1/finances/budgets/${manual.budget.id}`).expect(200))
+        .body.data;
+      const byId = (id: string) => (b.expenses as any[]).find((x) => x.id === id);
+      expect(byId(refuel.expenseId).generatedByVehicle).toBe(true);
+      expect(byId(manual.id).generatedByVehicle ?? false).toBe(false);
     });
 
     it('GET /budgets/:id incluye vehicle en sus gastos', async () => {

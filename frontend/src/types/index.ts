@@ -299,6 +299,8 @@ export interface Expense {
   savingsGoal?: { id: string; name: string } | null;
   /** spec-041: vehículo al que se atribuye el gasto. */
   vehicle?: { id: string; name: string } | null;
+  /** spec-041: lo creó un tanqueo, mantenimiento o peaje (solo en el detalle del presupuesto). */
+  generatedByVehicle?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -382,9 +382,27 @@
 **Input de prueba:** Un `vehicleId` inexistente en `create_vehicle_trip`, y un payload inválido en `create_vehicle`
 **Output esperado:** La respuesta llega como resultado MCP con `isError: true` y un mensaje legible en español/inglés del servicio, sin romper la conexión ni lanzar un error de protocolo.
 **Estado:** ⬜ Pendiente
-**Hallazgos:** 
+**Hallazgos:**
+
+### TC-041-021 — Vehículo bloqueado en un gasto generado
+**Precondición:** un tanqueo registrado en el mes del presupuesto.
+**Pasos:**
+1. Abrir ese presupuesto y editar el gasto "Tanqueo …".
+**Resultado esperado:** el selector "Vehículo" aparece desactivado con la explicación; el monto se puede editar y guardar.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
+
+### TC-041-022 — Guardar un trayecto sin precio registrado
+**Precondición:** un vehículo cuyo combustible no tiene precio.
+**Pasos:**
+1. En la calculadora, escribir km, minutos y un precio por galón.
+2. Tocar "Guardar como trayecto", completar el formulario y enviarlo.
+3. Confirmar "Registrar y guardar".
+**Resultado esperado:** pide confirmación; al aceptar quedan registrados el precio y el trayecto. Sin precio escrito, el botón de guardar está desactivado.
+**Estado:** ⬜ Pendiente
+**Hallazgos:**
 
 ## Resumen de la ronda
-- Aprobados: 0 — Fallidos: 0 — Pendientes: 33 (20 UI + 13 MCP)
+- Aprobados: 0 — Fallidos: 0 — Pendientes: 35 (22 UI + 13 MCP)
 - Hallazgos escalados a `spec/backlog.md`: {{lista o "ninguno"}}
 - Limpieza de datos de prueba (incluye restaurar precios de combustible y borrar presupuestos de 2035 auto-creados): ⬜ Pendiente
