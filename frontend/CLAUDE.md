@@ -43,7 +43,7 @@ Leer el archivo del agente antes de invocarlo. Las skills de apoyo
 
 SPA del proyecto ToDo: gestión de proyectos, actividades (con subtareas y
 recurrencia) y finanzas personales (gastos, ingresos, cuentas, tarjetas de
-crédito, CDTs, presupuestos, deudas, lista de deseos). Consume la API REST
+crédito, presupuestos, deudas, lista de deseos). Consume la API REST
 del backend (`backend/`). Estado actual: MVP en desarrollo activo.
 
 ---
@@ -150,9 +150,9 @@ de rutas y lógica de negocio: ver `backend/CLAUDE.md`.
 
 **Paginación** — query params: `page` (default 1) · `limit` (default 20, max 100)
 
-### Finanzas — `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/cdts`, `/budgets`, `/debts`
+### Finanzas — `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/budgets`, `/debts`
 
-CRUD estándar por recurso, más `GET /cdts/active`, `GET /budgets/monthly-summary?year=&month=`,
+CRUD estándar por recurso, más `GET /budgets/monthly-summary?year=&month=`,
 `POST /debts/:id/pay-off` (pago total) y `POST /debts/:id/sync-budget-items`
 — desde spec-026 no existe pago de cuota individual. Desde spec-035 no
 existen `POST/PATCH/DELETE /budgets/:id/items[...]`: un ítem de presupuesto
@@ -167,13 +167,17 @@ endpoints estándar de `/expenses`. Detalle completo: ver `backend/CLAUDE.md`.
 src/
 ├── components/          # Componentes reutilizables (sin lógica de negocio)
 │   ├── layout/           # MainLayout, Sidebar, Tabbar
-│   └── finances/         # Cards y forms de cada recurso financiero
+│   ├── finances/         # Cards y forms de cada recurso financiero
+│   └── vehicles/         # Cards, forms y calculadora de vehículos
 ├── pages/                # Vistas por ruta
-│   └── finances/         # Dashboard y vistas por recurso financiero
+│   ├── finances/         # Dashboard y vistas por recurso financiero
+│   └── vehicles/         # Lista y detalle (pestañas en detail/)
 ├── hooks/                # Custom hooks (React Query)
-│   └── finances/         # Un hook por recurso financiero
+│   ├── finances/         # Un hook por recurso financiero
+│   └── vehicles/         # Vehículos, precios y sub-recursos
 ├── services/             # Llamadas HTTP puras (sin React)
-│   └── finances/         # Un servicio por recurso financiero
+│   ├── finances/         # Un servicio por recurso financiero
+│   └── vehicles/         # Vehículos, precios y sub-recursos
 ├── lib/                  # api-client.ts (Axios) y query-client.ts
 └── types/index.ts        # Enums, interfaces y DTOs — única fuente de verdad
 ```
@@ -208,15 +212,20 @@ Pages
 | `/activities/backlog` | `BacklogView` | Actividades sin fecha |
 | `/activities/schedule` | `ScheduleView` | Cronograma — calendario mensual |
 | `/finances` | `FinancesDashboard` | Overview financiero |
-| `/finances/expenses` | `ExpensesView` | Gastos |
-| `/finances/incomes` | `IncomesView` | Ingresos |
+| `/finances/expenses` | `CurrentBudgetRedirect` | Redirige al presupuesto del mes (spec-040) |
+| `/finances/incomes` | `CurrentBudgetRedirect` | Redirige al presupuesto del mes (spec-040) |
 | `/finances/purchases` | `PurchasesView` | Lista de deseos |
 | `/finances/accounts` | `AccountsView` | Cuentas |
 | `/finances/credit-cards` | `CreditCardsView` | Tarjetas de crédito |
-| `/finances/cdts` | `CdtsView` | CDTs |
+| `/finances/cdts` | `Navigate` | Redirige a `/finances` (spec-040) |
 | `/finances/budgets` | `BudgetsView` | Presupuestos |
-| `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto |
+| `/finances/budgets/:id` | `BudgetDetailView` | Detalle de presupuesto — botones anterior/siguiente (spec-038, vienen en `previousBudget`/`nextBudget`), gastos ordenados por el backend, columnas "Fecha de pago" y "Fecha ejecución", resaltado ≈1,5 s de la fila guardada; el wrapper usa `key={id}` para reiniciar el estado local al cambiar de presupuesto |
 | `/finances/debts` | `DebtsView` | Deudas |
+| `/finances/savings` | `SavingsView` | Ahorros (spec-039) — saldo total / fondo general / apartado en metas / proyectado, editor del saldo inicial, metas activas (completadas y canceladas colapsables) y movimientos del fondo del mes |
+| `/finances/savings/goals/:id` | `SavingsGoalDetailView` | Detalle de meta (spec-039) — progreso, calendario de aportes, otros movimientos y acciones Editar / Registrar compra / Cancelar / Eliminar |
+
+| `/vehicles` | `VehiclesView` | Vehículos (spec-041) — tarjetas con resumen del mes, archivados y precios de combustible. Fuera de `FinancesLayout` (usable en móvil) |
+| `/vehicles/:id` | `VehicleDetailView` | Detalle (spec-041) — pestañas Resumen (calculadora y estimado vs real), Trayectos, Tanqueos, Mantenimiento y Configuración, con navegación por mes |
 
 Todas las rutas están dentro de `<MainLayout>` (sidebar + navbar). Las rutas
 `/finances/*` están envueltas además en un layout que oculta la sección en
@@ -240,6 +249,8 @@ PurchasePriority:     'alta' | 'media' | 'baja'
 PurchaseStore:        'amazon' | 'temu' | 'mercadolibre' | 'otra'
 PurchaseStatus:       'pendiente' | 'comprado' | 'descartado'
 DebtStatus:           'activa' | 'pagada'
+SavingsMovement:      'aporte' | 'retiro'   (spec-039; solo con ExpenseType 'ahorro')
+SavingsGoalStatus:    'activa' | 'completada' | 'cancelada'   (spec-039)
 ```
 
 #### Interfaces principales
@@ -270,12 +281,15 @@ interface Activity {
 ```
 
 Las entidades y DTOs financieros (`Expense`, `Income`, `Purchase`, `Account`,
-`CreditCard`, `Cdt`, `Budget`, `Debt`, `MonthlySummary`, `CardTotal`) viven en
+`CreditCard`, `Budget`, `Debt`, `MonthlySummary`, `CardTotal`) viven en
 el mismo archivo — consultarlo directamente antes de asumir un shape, no
 reproducirlo aquí para evitar que ambos se desincronicen. Desde spec-035 no
 existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
 `plannedAmount` + `budgetId` (ver `Expense`, que ahora también incluye
 `plannedAmount`, `budget`, `debt`, `installmentNumber` y `executionStatus`).
+Desde spec-039 `Expense` suma `savingsMovement` y `savingsGoal: {id,name}|null`;
+`Budget`/`MonthlySummary` suman `savingsWithdrawals`; y existen `SavingsSummary`,
+`SavingsFund`, `SavingsGoal`, `SavingsGoalDetail` y sus DTOs.
 
 ---
 
@@ -307,11 +321,61 @@ existe `BudgetItem`: un ítem de presupuesto es un `Expense` con
   estado de UI sin contraparte en el backend).
 
 ### Finanzas (`components/finances/`)
-- Un `*Card.tsx` + `*Form.tsx` por recurso: `Account`, `CreditCard`, `Cdt`,
-  `Debt`, `Expense`, `Income`, `Purchase`, más `BudgetForm.tsx`.
+- Un `*Card.tsx` + `*Form.tsx` por recurso: `Account`, `CreditCard`,
+  `Debt`, `Income`, `Purchase`, más `ExpenseForm.tsx` y `BudgetForm.tsx`.
+- **Presupuesto unificado (spec-040):** `BudgetDetailView` orquesta
+  `pages/finances/budget-detail/`: `BudgetExpensesTable` (registrar, buscar,
+  filtrar, editar —vaciar un campo envía `null`—, duplicar y borrar gastos),
+  `BudgetIncomesSection` (CRUD de ingresos del mes, que llegan en
+  `budget.incomes`), `CurrentBudgetRedirect` y `expenseDisplay.ts`. Utilidades
+  de mes en `lib/budgetPeriod.ts`. Las mutations de ingresos invalidan
+  `['budgets']`.
 - `PlannedExpenseForm.tsx` (spec-035, reemplaza a `BudgetItemForm.tsx`):
   agrega un gasto planeado a un presupuesto — crea un `Expense` con
-  `plannedAmount` + `budgetId`, sin `amount`/`date`.
+  `plannedAmount` + `budgetId`, sin `amount`/`date`. Desde spec-038 incluye
+  un campo opcional "Fecha de pago" (`paymentDate`; vacío → `undefined`).
+- **Ahorros (spec-039):**
+  - `SavingsGoalCard` (tarjeta enlazada al detalle), `SavingsGoalForm`
+    (RHF + Zod; `mode='create'` con `purchase?` para precargar desde un deseo,
+    `mode='edit'` que envía solo los campos modificados),
+    `SavingsGoalPurchaseForm` (muestra el saldo de la meta y el ajuste estimado
+    al fondo = saldo − monto real), `SavingsFundForm` (saldo inicial ≥ 0 y fecha),
+    `SavingsMovementBadge` (chip aporte ↑ / retiro ↓, ver `DESIGN.md`).
+  - `ExpenseForm`/`PlannedExpenseForm`: con tipo `ahorro` muestran el selector
+    Aporte/Retiro y la meta activa opcional; ambos se limpian al salir de `ahorro`.
+  - `BudgetExpensesTable`: badge de movimiento y "Meta: <nombre>";
+    en la edición inline el tipo y el movimiento se bloquean en un aporte
+    materializado (`isMaterializedContribution` en `lib/savings.ts`, regla T3).
+  - `BudgetDetailView`: bloque "A sacar de ahorros este mes" (planeado /
+    ejecutado / pendiente) solo si `savingsWithdrawals.count > 0`; los retiros no
+    entran en los totales. `BudgetsView`: la advertencia de borrado menciona los
+    aportes de meta.
+  - `PurchaseCard`/`PurchasesView`: acción "Crear meta" (deseo `pendiente` sin
+    meta activa) y chip "Meta: <nombre>" vía mapa `purchaseId → meta` con
+    `useSavingsGoals()` (T6).
+- **Hooks y servicios de ahorros:** `services/finances/savings.service.ts` y
+  `savings-goals.service.ts` (normalizan decimales con `Number()`),
+  `hooks/finances/useSavings.ts` (`['savings','summary']`) y
+  `useSavingsGoals.ts` (`['savings','goals',status ?? 'all']` / `['savings','goals',id]`).
+  Las mutations de metas invalidan `['savings']`, `['budgets']` y `['expenses']`
+  (`purchase` además `['purchases']`); las de `useExpenses`, `useDeleteBudget` y
+  `useDuplicateBudget` también invalidan `['savings']`. `useExpenses` acepta los
+  filtros `type`, `savingsMovement` y `savingsGoalId`.
+- `lib/savings.ts`: meses, formato COP (hasta 2 decimales), etiquetas/colores de
+  estado de meta y `isMaterializedContribution`.
+
+### Vehículos (spec-041)
+- `components/vehicles/`: `VehicleCard`, `VehicleForm`, `FuelPricesPanel`,
+  `TripForm`, `TripCostCalculator` (`useQuery` + debounce, no persiste),
+  `RefuelForm`, `MaintenanceItemForm`, `MaintenanceRecordForm`,
+  `VehicleMonthlySummaryCard`, `VehicleSelect` y `VehicleChip` (gastos),
+  `formParts`.
+- Los formularios validan números como texto (`numberText` en
+  `lib/vehicles.ts`) y en edición envían solo lo cambiado; solo envían `null`
+  en los campos que el backend permite limpiar.
+- Todas las queries cuelgan de `['vehicles']` (precios en `['fuel-prices']`).
+  Trayectos, tanqueos y mantenimientos invalidan `budgets` y `expenses`; las
+  mutations de gastos, presupuestos y deudas invalidan `vehicles`.
 
 ---
 
@@ -393,4 +457,5 @@ Ver "Acciones prohibidas" del `CLAUDE.md` raíz — aplican sin cambios aquí.
 | `src/hooks/useActivities.ts` | React Query hooks — actividades |
 | `src/hooks/useProjects.ts` | React Query hooks — proyectos |
 | `src/hooks/finances/*.ts` | React Query hooks por recurso financiero |
+| `src/lib/savings.ts` | Utilidades compartidas de ahorros (spec-039) |
 | `src/index.css` | Tokens de diseño Tailwind v4 + dark mode |

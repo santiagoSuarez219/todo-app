@@ -1,23 +1,59 @@
 import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { IsDateString, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 import { CreateExpenseDto } from './create-expense.dto';
 
-// spec-035: `budgetId` admite `null` explícito para desvincular un gasto de
-// su presupuesto (decisión 3 — solo un budgetId explícito lo cambia una vez
-// asignado, la fecha ya no re-ancla). El resto de campos hereda de
+// spec-040 (T2): `budgetId: null` pasa la validación del DTO pero el servicio
+// lo rechaza con un mensaje propio. Una vez asignado, solo un budgetId explícito
+// lo cambia (spec-035, decisión 3: la fecha no re-ancla). El resto de campos hereda de
 // CreateExpenseDto vía PartialType; `budgetId` se omite ahí para poder
 // redeclararlo con un tipo distinto (string | null).
 export class UpdateExpenseDto extends PartialType(
-  OmitType(CreateExpenseDto, ['budgetId'] as const),
+  OmitType(CreateExpenseDto, [
+    'budgetId',
+    'paymentDate',
+    'savingsGoalId',
+    'vehicleId',
+  ] as const),
 ) {
   @ApiPropertyOptional({
     example: null,
     nullable: true,
     description:
-      'Enviar `null` explícito para desvincular el gasto de su presupuesto.',
+      'Mueve el gasto a otro presupuesto. `null` se rechaza (400): un gasto no puede quedar sin presupuesto.',
   })
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
   @IsOptional()
   budgetId?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'Fecha planeada de pago (spec-038). `null` la borra.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsDateString()
+  @IsOptional()
+  paymentDate?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description:
+      'Meta de ahorro (spec-039). `null` desvincula el movimiento de su meta.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  @IsOptional()
+  savingsGoalId?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'Vehículo del gasto (spec-041). `null` lo desvincula.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  @IsOptional()
+  vehicleId?: string | null;
 }

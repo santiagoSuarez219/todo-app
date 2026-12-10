@@ -15,11 +15,36 @@ import { IncomesService } from '../finances/incomes.service';
 import { PurchasesService } from '../finances/purchases.service';
 import { AccountsService } from '../finances/accounts.service';
 import { CreditCardsService } from '../finances/credit-cards.service';
-import { CdtsService } from '../finances/cdts.service';
 import { BudgetsService } from '../finances/budgets.service';
 import { DebtsService } from '../finances/debts.service';
+import { SavingsService } from '../finances/savings.service';
+import { SavingsGoalsService } from '../finances/savings-goals.service';
 import { PurchaseStatus } from '../common/enums/purchase-status.enum';
 import { DebtStatus } from '../common/enums/debt-status.enum';
+import { SavingsGoalStatus } from '../common/enums/savings-goal-status.enum';
+import { ExpenseType } from '../common/enums/expense-type.enum';
+import { FuelType } from '../common/enums/fuel-type.enum';
+import { VehiclesService } from '../vehicles/vehicles.service';
+import { FuelPricesService } from '../vehicles/fuel-prices.service';
+import { VehicleMaintenanceService } from '../vehicles/vehicle-maintenance.service';
+import { VehicleTripsService } from '../vehicles/vehicle-trips.service';
+import { VehicleRefuelsService } from '../vehicles/vehicle-refuels.service';
+import { VehicleMaintenanceRecordsService } from '../vehicles/vehicle-maintenance-records.service';
+import { VehicleSummaryService } from '../vehicles/vehicle-summary.service';
+import { UpsertFuelPriceDto } from '../vehicles/dto/upsert-fuel-price.dto';
+import { TripEstimateDto } from '../vehicles/dto/trip-estimate.dto';
+import { CreateVehicleDto } from '../vehicles/dto/create-vehicle.dto';
+import { UpdateVehicleDto } from '../vehicles/dto/update-vehicle.dto';
+import {
+  CreateMaintenanceItemDto,
+  UpdateMaintenanceItemDto,
+} from '../vehicles/dto/maintenance-item.dto';
+import { CreateTripDto, UpdateTripDto } from '../vehicles/dto/trip.dto';
+import { CreateRefuelDto, UpdateRefuelDto } from '../vehicles/dto/refuel.dto';
+import {
+  CreateMaintenanceRecordDto,
+  UpdateMaintenanceRecordDto,
+} from '../vehicles/dto/maintenance-record.dto';
 
 // ─── Shared schemas ──────────────────────────────────────────────────────────
 
@@ -101,9 +126,140 @@ const activityListFiltersSchema = {
     ),
 };
 
+// spec-041: esquemas de vehículos. Replican las reglas de los DTO de
+// `vehicles/dto/` porque los servicios no ejecutan class-validator.
+const decimal = (places: number, max: number) =>
+  z
+    .number()
+    .max(max)
+    .refine((value) => Number(value.toFixed(places)) === value, {
+      message: `Máximo ${places} decimales`,
+    });
+const positiveDecimal = (places: number, max: number) =>
+  decimal(places, max).refine((value) => value > 0, {
+    message: 'Debe ser mayor que 0',
+  });
+const nonNegativeDecimal = (places: number, max: number) =>
+  decimal(places, max).refine((value) => value >= 0, {
+    message: 'No puede ser negativo',
+  });
+
+const vehicleIdSchema = z.string().uuid().describe('Vehicle UUID');
+const dateSchema = z.string().date().describe('Date (YYYY-MM-DD)');
+const odometerSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(10_000_000)
+  .describe('Odometer reading in km');
+const distanceSchema = positiveDecimal(2, 100000).describe('Distance in km');
+const durationSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(100000)
+  .describe(
+    'Trip duration in minutes. Without it (or 0) congestion is assumed.',
+  );
+const extraAmountSchema = (label: string) =>
+  nonNegativeDecimal(2, 1_000_000_000).describe(`${label} in COP`);
+
+const generatedExpenseSchema = {
+  expenseType: z
+    .enum([ExpenseType.BASICO, ExpenseType.LUJO, ExpenseType.TRABAJO])
+    .optional()
+    .describe("Type of the generated expense (default 'basico')"),
+  creditCardId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('Credit card of the generated expense'),
+};
+
+const recordFiltersSchema = {
+  vehicleId: vehicleIdSchema,
+  year: z.number().int().min(2000).max(2100).optional(),
+  month: z.number().int().min(1).max(12).optional(),
+  ...paginationSchema,
+};
+
+const vehicleFieldsSchema = {
+  name: z.string().min(1).max(100).describe('Vehicle name'),
+  plate: z.string().max(10).optional(),
+  fuelType: z.nativeEnum(FuelType).describe('corriente | extra | diesel'),
+  cityKmPerGallon: positiveDecimal(2, 9999).describe(
+    'Fuel economy in traffic jam (km per gallon)',
+  ),
+  highwayKmPerGallon: positiveDecimal(2, 9999).describe(
+    'Fuel economy in free flow (km per gallon)',
+  ),
+  congestionSpeedKmh: positiveDecimal(1, 999)
+    .optional()
+    .describe('Average speed at or below which it is a jam (default 15)'),
+  freeFlowSpeedKmh: positiveDecimal(1, 999)
+    .optional()
+    .describe(
+      'Average speed at or above which traffic flows freely (default 60); ' +
+        'must be greater than congestionSpeedKmh',
+    ),
+  initialOdometer: odometerSchema.optional(),
+  debtId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('Debt (vehicle loan) UUID, see list_debts'),
+  notes: z.string().optional(),
+};
+
+const maintenanceItemFieldsSchema = {
+  name: z.string().min(1).max(120).describe('Item name, e.g. oil change'),
+  intervalKm: z.number().int().positive().max(10_000_000),
+  price: nonNegativeDecimal(2, 9_999_999_999).describe('Price in COP'),
+  isActive: z.boolean().optional(),
+  notes: z.string().optional(),
+};
+
+const tripFieldsSchema = {
+  date: dateSchema,
+  description: z.string().min(1).max(255),
+  distanceKm: distanceSchema,
+  durationMinutes: durationSchema.optional(),
+  origin: z.string().max(120).optional(),
+  destination: z.string().max(120).optional(),
+  tollsAmount: extraAmountSchema('Tolls').optional(),
+  parkingAmount: extraAmountSchema('Parking').optional(),
+  ...generatedExpenseSchema,
+};
+
+const refuelFieldsSchema = {
+  date: dateSchema,
+  odometer: odometerSchema,
+  gallons: positiveDecimal(3, 9999),
+  totalAmount: positiveDecimal(2, 1_000_000_000).describe('Total paid in COP'),
+  pricePerGallon: positiveDecimal(2, 10_000_000)
+    .optional()
+    .describe('If omitted: totalAmount / gallons'),
+  isFullTank: z.boolean().optional().describe('Default true'),
+  station: z.string().max(120).optional(),
+  ...generatedExpenseSchema,
+};
+
+const maintenanceRecordFieldsSchema = {
+  date: dateSchema,
+  description: z.string().min(1).max(255),
+  amount: positiveDecimal(2, 9_999_999_999).describe('Amount paid in COP'),
+  itemId: z.string().uuid().optional().describe('Catalog item UUID'),
+  odometer: odometerSchema.optional(),
+  notes: z.string().optional(),
+  ...generatedExpenseSchema,
+};
+
 // ─── Response helpers ────────────────────────────────────────────────────────
 
-type ToolResult = { content: [{ type: 'text'; text: string }] };
+type ToolResult = {
+  content: [{ type: 'text'; text: string }];
+  isError?: boolean;
+};
 
 function ok(data: unknown): ToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
@@ -111,7 +267,12 @@ function ok(data: unknown): ToolResult {
 
 function err(error: unknown): ToolResult {
   const message = error instanceof Error ? error.message : String(error);
-  return { content: [{ type: 'text', text: `Error: ${message}` }] };
+  // spec-039: los errores de servicio (400/404/409) llegan como resultado con
+  // `isError: true`, igual que los fallos de validación Zod del SDK.
+  return {
+    content: [{ type: 'text', text: `Error: ${message}` }],
+    isError: true,
+  };
 }
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -126,9 +287,17 @@ export class McpService {
     private readonly purchasesService: PurchasesService,
     private readonly accountsService: AccountsService,
     private readonly creditCardsService: CreditCardsService,
-    private readonly cdtsService: CdtsService,
     private readonly budgetsService: BudgetsService,
     private readonly debtsService: DebtsService,
+    private readonly savingsService: SavingsService,
+    private readonly savingsGoalsService: SavingsGoalsService,
+    private readonly vehiclesService: VehiclesService,
+    private readonly fuelPricesService: FuelPricesService,
+    private readonly maintenanceItemsService: VehicleMaintenanceService,
+    private readonly vehicleTripsService: VehicleTripsService,
+    private readonly vehicleRefuelsService: VehicleRefuelsService,
+    private readonly maintenanceRecordsService: VehicleMaintenanceRecordsService,
+    private readonly vehicleSummaryService: VehicleSummaryService,
   ) {}
 
   /**
@@ -144,9 +313,10 @@ export class McpService {
     this.registerPurchaseTools(server);
     this.registerAccountTools(server);
     this.registerCreditCardTools(server);
-    this.registerCdtTools(server);
     this.registerBudgetTools(server);
     this.registerDebtTools(server);
+    this.registerSavingsTools(server);
+    this.registerVehicleTools(server);
     return server;
   }
 
@@ -979,7 +1149,7 @@ export class McpService {
   private registerExpenseTools(server: McpServer): void {
     server.tool(
       'list_expenses',
-      "List expenses with optional filtering by year, month, budget, credit card, planned/executed status, or description search. year/month scope by the expense's budget when it has one — see get_monthly_expense_summary for the full rule.",
+      "List expenses with optional filtering by year, month, budget, credit card, planned/executed status, or description search, type, savingsMovement (aporte | retiro) or savingsGoalId (spec-039; the savings filters combine with the rest) or vehicleId (spec-041, combines with the rest). year/month scope by the expense's budget when it has one — see get_monthly_expense_summary for the full rule. Each expense includes savingsMovement ('aporte' | 'retiro' | null) and savingsGoal ({id, name} | null), plus vehicle ({id, name} | null).",
       {
         page: z
           .number()
@@ -1034,6 +1204,28 @@ export class McpService {
           .string()
           .optional()
           .describe('Search by expense description (case-insensitive)'),
+        type: z
+          .enum(['basico', 'lujo', 'ahorro', 'pago_deuda', 'trabajo'])
+          .optional()
+          .describe('Filter by expense type (spec-039)'),
+        savingsMovement: z
+          .enum(['aporte', 'retiro'])
+          .optional()
+          .describe(
+            "Filter savings expenses by movement: 'aporte' (adds to savings) or 'retiro' (withdrawal from savings, excluded from monthly totals)",
+          ),
+        savingsGoalId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe(
+            'Filter by savings goal UUID (its contributions/withdrawals)',
+          ),
+        vehicleId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe('Filter by vehicle UUID (spec-041)'),
       },
       async (params) => {
         try {
@@ -1046,7 +1238,7 @@ export class McpService {
 
     server.tool(
       'get_expense',
-      'Get a single expense by its UUID, including its planned amount, executed amount/date, budget, credit card and debt linkage if any',
+      'Get a single expense by its UUID, including its planned amount, executed amount/date, budget, credit card and debt linkage if any, plus savingsMovement (aporte | retiro | null) and savingsGoal ({id, name} | null), and vehicle ({id, name} | null)',
       { id: z.string().uuid().describe('Expense UUID') },
       async ({ id }) => {
         try {
@@ -1061,7 +1253,7 @@ export class McpService {
       'create_expense',
       {
         description:
-          'Create a new expense record. An expense has three possible states, derived from which fields are present (never persisted as a status column): planned (only plannedAmount), executed (only amount + date), or settled (both). Use plannedAmount + budgetId to add a planned expense to a budget; use amount + date to record something already spent.',
+          'Create a new expense record. An expense has three possible states, derived from which fields are present (never persisted as a status column): planned (only plannedAmount), executed (only amount + date), or settled (both). Use plannedAmount + budgetId to add a planned expense to a budget; use amount + date to record something already spent. Every expense belongs to a budget: send `date` or `budgetId` (error otherwise). With `date` and no budgetId it is linked to the budget of that month, which is CREATED empty ("Presupuesto <Mes> <Año>") if it does not exist. Every expense of type "ahorro" is a savings movement: "aporte" (default; adds to savings and counts as a monthly expense) or "retiro" (money taken out of savings; it does NOT add to the month totals). savingsGoalId links the movement to an ACTIVE savings goal (404 if it does not exist, 400 if it is not active or if type is not "ahorro"). Do NOT use this tool to create the contributions of a goal: create_savings_goal materializes them. vehicleId (spec-041) attributes the expense to a vehicle (insurance, road tax, fixed parking…): 404 if it does not exist, 400 on a savings "aporte". Do NOT use this tool for a refuel, a maintenance or trip tolls/parking: create_vehicle_refuel, create_maintenance_record and create_vehicle_trip already create their expense.',
         inputSchema: z
           .object({
             description: z
@@ -1097,13 +1289,40 @@ export class McpService {
               .uuid()
               .optional()
               .describe(
-                'Presupuesto al que pertenece. Si se omite y `date` cae en un mes con presupuesto existente, se asigna automáticamente; nunca se crea un presupuesto nuevo desde aquí.',
+                'Presupuesto al que pertenece. Obligatorio si no se envía `date`. Si se omite y hay `date`, se asigna el presupuesto de ese mes (se crea si no existe).',
               ),
             creditCardId: z
               .string()
               .uuid()
               .optional()
               .describe('Tarjeta de crédito asociada al gasto.'),
+            paymentDate: z
+              .string()
+              .date()
+              .optional()
+              .describe(
+                'Fecha PLANEADA de pago (YYYY-MM-DD), opcional e independiente de `date` (fecha real de ejecución). Sirve para ordenar el plan del presupuesto.',
+              ),
+            savingsMovement: z
+              .enum(['aporte', 'retiro'])
+              .optional()
+              .describe(
+                "Solo con type 'ahorro'. 'aporte' (default si se omite) o 'retiro' (sale de ahorros, no suma a los totales del mes). 400 con otro type.",
+              ),
+            savingsGoalId: z
+              .string()
+              .uuid()
+              .optional()
+              .describe(
+                "Meta de ahorro ACTIVA a la que se vincula el movimiento. Solo con type 'ahorro'.",
+              ),
+            vehicleId: z
+              .string()
+              .uuid()
+              .optional()
+              .describe(
+                'Vehículo al que se atribuye el gasto. No aplica a aportes de ahorro (400).',
+              ),
           })
           .strict()
           .refine(
@@ -1118,6 +1337,10 @@ export class McpService {
           .refine((data) => (data.amount == null) === (data.date == null), {
             message:
               'amount y date deben enviarse juntos: un gasto ejecutado siempre tiene fecha, y viceversa.',
+          })
+          .refine((data) => data.date != null || data.budgetId != null, {
+            message:
+              'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
           }),
       },
       async (dto) => {
@@ -1133,7 +1356,7 @@ export class McpService {
       'update_expense',
       {
         description:
-          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). Send `budgetId: null` explicitly to detach the expense from its budget.',
+          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). An expense can never be left without a budget: `budgetId: null` returns an error. An explicit budgetId moves it; changing `date` on an expense that already has a budget does NOT move it. Only an expense with no budget is auto-linked to the month of `date` (creating that budget if missing). Savings (spec-039): `savingsGoalId: null` unlinks the expense from its goal; changing `type` away from "ahorro" clears savingsMovement and savingsGoal. A contribution materialized by a savings goal is locked: changing its type, savingsMovement, savingsGoalId or budgetId returns 400 (amounts, dates and plannedAmount can still be edited). vehicleId (spec-041): `null` unlinks; 404 if the vehicle does not exist, 400 on a savings "aporte", and 400 when changing or removing the vehicle of an expense generated by a refuel, maintenance record or trip extras. Editing such an expense is NOT propagated back to the record: to change its amount or date use update_vehicle_refuel, update_maintenance_record or update_vehicle_trip.',
         inputSchema: z
           .object({
             id: z.string().uuid().describe('Expense UUID'),
@@ -1157,9 +1380,39 @@ export class McpService {
               .nullable()
               .optional()
               .describe(
-                'Un budgetId explícito manda sobre la fecha una vez asignado. Enviar null para desvincular.',
+                'Mueve el gasto a otro presupuesto; manda sobre la fecha. null se rechaza (400).',
               ),
             creditCardId: z.string().uuid().optional(),
+            paymentDate: z
+              .string()
+              .date()
+              .nullable()
+              .optional()
+              .describe(
+                'Fecha PLANEADA de pago (YYYY-MM-DD), distinta de `date` (ejecución real). Enviar null para borrarla.',
+              ),
+            savingsMovement: z
+              .enum(['aporte', 'retiro'])
+              .optional()
+              .describe(
+                "'aporte' o 'retiro'. Solo para gastos 'ahorro'; bloqueado en aportes materializados de una meta (400).",
+              ),
+            savingsGoalId: z
+              .string()
+              .uuid()
+              .nullable()
+              .optional()
+              .describe(
+                'Meta activa a vincular. Enviar null para desvincular (el saldo pasa al fondo general). Bloqueado en aportes materializados (400).',
+              ),
+            vehicleId: z
+              .string()
+              .uuid()
+              .nullable()
+              .optional()
+              .describe(
+                'Vehículo del gasto. Enviar null para desvincularlo. Bloqueado en gastos generados por un registro del vehículo (400).',
+              ),
           })
           .strict()
           .refine(
@@ -1181,7 +1434,7 @@ export class McpService {
 
     server.tool(
       'delete_expense',
-      'Delete an expense by its UUID',
+      'Delete an expense by its UUID. If it was generated by a vehicle refuel, maintenance record or trip extras, that record stays without a linked expense and stops counting as real cost.',
       { id: z.string().uuid().describe('Expense UUID') },
       async ({ id }) => {
         try {
@@ -1195,7 +1448,7 @@ export class McpService {
 
     server.tool(
       'duplicate_expense',
-      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date shifted to the destination month (day clamped to last day if necessary). Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
+      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date and paymentDate (if present) shifted to the destination month (day clamped to last day if necessary). The copy is linked to the budget of the destination month, which is created if missing. Copies savingsMovement but NOT savingsGoalId nor installmentNumber (spec-039). Keeps vehicleId. Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
       {
         expenseId: z.string().uuid().describe('Source expense UUID'),
         month: z
@@ -1251,7 +1504,7 @@ export class McpService {
 
     server.tool(
       'create_income',
-      'Create a new income record',
+      'Create a new income record. If there is no budget for the month of `date`, an empty one is created so the income is visible there; the income itself has no budgetId (it is matched to the month by date).',
       {
         description: z.string().min(1).max(255).describe('Income description'),
         amount: z.number().positive().describe('Amount in COP'),
@@ -1273,7 +1526,7 @@ export class McpService {
 
     server.tool(
       'update_income',
-      'Update an existing income record',
+      'Update an existing income record. Changing `date` to a month without a budget creates that budget empty; the income has no budgetId.',
       {
         id: z.string().uuid().describe('Income UUID'),
         description: z.string().min(1).max(255).optional(),
@@ -1604,117 +1857,12 @@ export class McpService {
     );
   }
 
-  // ─── CDTs ─────────────────────────────────────────────────────────────────
-
-  private registerCdtTools(server: McpServer): void {
-    server.tool(
-      'list_cdts',
-      'List all CDTs (certificates of deposit) with optional pagination',
-      paginationSchema,
-      async (pagination) => {
-        try {
-          return ok(
-            await this.cdtsService.findAll(pagination as PaginationDto),
-          );
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'get_cdt',
-      'Get a single CDT by its UUID',
-      { id: z.string().uuid().describe('CDT UUID') },
-      async ({ id }) => {
-        try {
-          return ok(await this.cdtsService.findOne(id));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'get_active_cdts',
-      'List all CDTs that have not yet matured (endDate >= today)',
-      {},
-      async () => {
-        try {
-          return ok(await this.cdtsService.findActive());
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'create_cdt',
-      'Register a new CDT (certificate of deposit)',
-      {
-        bank: z.string().min(1).max(255).describe('Issuing bank'),
-        investedAmount: z
-          .number()
-          .positive()
-          .describe('Invested amount in COP'),
-        interestRate: z
-          .number()
-          .min(0)
-          .max(1)
-          .describe('Annual interest rate as decimal (e.g. 0.1250 = 12.50%)'),
-        startDate: z.string().describe('Start date (YYYY-MM-DD)'),
-        endDate: z.string().describe('Maturity date (YYYY-MM-DD)'),
-      },
-      async (dto) => {
-        try {
-          return ok(await this.cdtsService.create(dto as any));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'update_cdt',
-      'Update an existing CDT',
-      {
-        id: z.string().uuid().describe('CDT UUID'),
-        bank: z.string().min(1).max(255).optional(),
-        investedAmount: z.number().positive().optional(),
-        interestRate: z.number().min(0).max(1).optional(),
-        startDate: z.string().optional(),
-        endDate: z.string().optional(),
-      },
-      async ({ id, ...dto }) => {
-        try {
-          return ok(await this.cdtsService.update(id, dto as any));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'delete_cdt',
-      'Delete a CDT by its UUID',
-      { id: z.string().uuid().describe('CDT UUID') },
-      async ({ id }) => {
-        try {
-          await this.cdtsService.remove(id);
-          return ok({ message: `CDT ${id} deleted successfully` });
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-  }
-
   // ─── Budgets ──────────────────────────────────────────────────────────────
 
   private registerBudgetTools(server: McpServer): void {
     server.tool(
       'list_budgets',
-      'List budgets, optionally filtered by year and/or month',
+      'List budgets, optionally filtered by year and/or month. Some may have been auto-created (empty, named "Presupuesto <Mes> <Año>") when an expense or income was recorded in a month without one.',
       {
         year: z
           .number()
@@ -1748,7 +1896,7 @@ export class McpService {
 
     server.tool(
       'get_budget',
-      'Get a single budget by UUID, including its expenses (each with planned/executed amount), totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
+      'Get a single budget by UUID, including its expenses (each with planned/executed amount and optional paymentDate = planned payment date, distinct from date = real execution), ordered as: first those with no effective date (planned expenses without paymentDate) by createdAt, then by paymentDate ?? date ascending, ties with planned before executed. Also returns `incomes`: the income records dated in that month (totalIncome is their sum). Savings withdrawals (spec-039): plannedTotal, executedTotal, variance and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only), while `expenses` does contain the withdrawal rows; the response adds savingsWithdrawals {planned, executed, pending, count}. Each expense includes vehicle ({id, name} | null). Also returns previousBudget/nextBudget ({id,name,month,year} or null) for chronological navigation, totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
       { id: z.string().uuid().describe('Budget UUID') },
       async ({ id }) => {
         try {
@@ -1763,7 +1911,7 @@ export class McpService {
       'create_budget',
       {
         description:
-          "Create a new monthly budget. It always starts empty — there is no way to attach items on creation anymore. Add planned expenses afterwards with create_expense, passing plannedAmount and this budget's id as budgetId.",
+          "Create a new monthly budget. It always starts empty — there is no way to attach items on creation anymore. Add planned expenses afterwards with create_expense, passing plannedAmount and this budget's id as budgetId. Returns a 409 error if the month already has a budget, which may have been auto-created: check list_budgets first and reuse it. Do not call this just to record an expense or income — those create the budget on their own.",
         inputSchema: z
           .object({
             name: z.string().min(1).max(255).describe('Budget name'),
@@ -1783,7 +1931,7 @@ export class McpService {
 
     server.tool(
       'update_budget',
-      'Update budget name, month or year',
+      'Update budget name, month or year. Moving it to a month that already has a budget fails (409).',
       {
         id: z.string().uuid().describe('Budget UUID'),
         name: z.string().min(1).max(255).optional(),
@@ -1801,7 +1949,7 @@ export class McpService {
 
     server.tool(
       'delete_budget',
-      'Delete a budget by UUID. Cascades to ALL its expenses, including already executed ones — this destroys real spending history, not just the plan. The result reports executedExpensesRemoved (count) and executedTotalRemoved (sum) so the caller can warn before/after acting on it.',
+      'Delete a budget by UUID. Cascades to ALL its expenses, including already executed ones — this destroys real spending history, not just the plan. It also removes the savings-goal contributions of that month (executed ones included), which lowers the balance of the goal (spec-039). The result reports executedExpensesRemoved (count) and executedTotalRemoved (sum) so the caller can warn before/after acting on it.',
       { id: z.string().uuid().describe('Budget UUID') },
       async ({ id }) => {
         try {
@@ -1814,7 +1962,7 @@ export class McpService {
 
     server.tool(
       'get_monthly_expense_summary',
-      'Get the consolidated monthly summary for year/month: totalIncome, plannedTotal (SUM plannedAmount), executedTotal (SUM amount), variance (planned − executed), pendingPlannedTotal (planned expenses not yet executed), unplannedTotal (executed expenses with no plan), byType breakdown and cardTotals per credit card. budgetId is null if no budget exists for that month. There is no combined/double-counted total: planned and executed are always reported separately.',
+      'Get the consolidated monthly summary for year/month: totalIncome, plannedTotal (SUM plannedAmount), executedTotal (SUM amount), variance (planned − executed), pendingPlannedTotal (planned expenses not yet executed), unplannedTotal (executed expenses with no plan), byType breakdown and cardTotals per credit card. budgetId is null only for months with no recorded movements (expenses and incomes create the month budget automatically). There is no combined/double-counted total: planned and executed are always reported separately. Savings withdrawals (spec-039): totals and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only); the response adds savingsWithdrawals {planned, executed, pending, count}; cardTotals DO include withdrawals paid with a credit card.',
       {
         year: z.number().int().min(2000).max(2100).describe('Year (e.g. 2026)'),
         month: z.number().int().min(1).max(12).describe('Month (1–12)'),
@@ -1830,7 +1978,7 @@ export class McpService {
 
     server.tool(
       'duplicate_budget',
-      'Duplicate a budget to another month/year, copying only the plan: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed. Incomes are copied as-is with dates shifted. Debt installment expenses are never duplicated here — they materialize on their own from the debt. Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
+      'Duplicate a budget to another month/year, copying only the plan. If the destination month already has a budget, the copy goes INTO it (its name and existing expenses are kept and `name` is ignored); incomes are NOT copied in that case, and expenses are not deduplicated, so repeating the call duplicates them. Plan rules: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted, only when the destination budget is new. Debt installment expenses and savings-goal contributions are never duplicated here — they materialize on their own from the debt/goal; other "ahorro" expenses keep their savingsMovement (spec-039). Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution. Copied expenses keep their vehicleId.',
       {
         sourceBudgetId: z
           .string()
@@ -1936,13 +2084,690 @@ export class McpService {
 
     server.tool(
       'pay_debt_full',
-      'Paga una deuda por completo: elimina los ítems de cuota de los meses futuros (los ya vencidos, incluido el del mes en curso, se conservan), registra el saldo restante como un gasto de tipo pago_deuda en el mes en curso, y marca la deuda como pagada. Falla si la deuda ya estaba pagada o no tiene saldo pendiente.',
+      'Paga una deuda por completo: elimina los ítems de cuota de los meses futuros (los ya vencidos, incluido el del mes en curso, se conservan), registra el saldo restante como un gasto de tipo pago_deuda en el mes en curso (creando el presupuesto de ese mes si no existe), y marca la deuda como pagada. Falla si la deuda ya estaba pagada o no tiene saldo pendiente.',
       {
         debtId: z.string().uuid().describe('UUID de la deuda'),
       },
       async ({ debtId }) => {
         try {
           return ok(await this.debtsService.payOff(debtId));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+  }
+
+  // ─── Savings (spec-039) ───────────────────────────────────────────────────
+
+  private registerSavingsTools(server: McpServer): void {
+    server.tool(
+      'get_savings_summary',
+      'Resumen de ahorros: fund {initialBalance, initialBalanceDate, balance, projectedBalance} (fondo general, sin meta), earmarkedBalance / earmarkedProjectedBalance (apartado en metas activas), totalBalance = fund.balance + earmarkedBalance, projectedTotalBalance y activeGoalsCount. Los retiros restan del saldo; los aportes sin ejecutar solo cuentan en los saldos proyectados.',
+      {},
+      async () => {
+        try {
+          return ok(await this.savingsService.getSummary());
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_savings_fund',
+      {
+        description:
+          'Actualiza el saldo inicial del fondo general de ahorros (initialBalance en COP, >= 0) y/o su fecha (initialBalanceDate YYYY-MM-DD; null la borra). Envía al menos un campo. Devuelve el fondo {initialBalance, initialBalanceDate, balance, projectedBalance}.',
+        inputSchema: z
+          .object({
+            initialBalance: z
+              .number()
+              .min(0)
+              .optional()
+              .describe('Saldo inicial del fondo en COP (>= 0)'),
+            initialBalanceDate: z
+              .string()
+              .date()
+              .nullable()
+              .optional()
+              .describe('Fecha del saldo inicial (YYYY-MM-DD); null la borra'),
+          })
+          .strict()
+          .refine(
+            (data) =>
+              data.initialBalance !== undefined ||
+              data.initialBalanceDate !== undefined,
+            { message: 'Debe enviar al menos un campo para actualizar.' },
+          ),
+      },
+      async (dto) => {
+        try {
+          return ok(await this.savingsService.updateFund(dto as any));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_savings_goals',
+      'Lista las metas de ahorro, opcionalmente filtradas por status (activa | completada | cancelada). Cada meta incluye derivados: contributedAmount, withdrawnAmount, balance, projectedBalance, progressPct, contributionsExecuted / contributionsTotal, nextContribution e isFullyFunded.',
+      {
+        status: z
+          .enum(['activa', 'completada', 'cancelada'])
+          .optional()
+          .describe('Filtrar por estado de la meta'),
+      },
+      async ({ status }) => {
+        try {
+          return ok(
+            await this.savingsGoalsService.findAll(
+              status as SavingsGoalStatus | undefined,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'get_savings_goal',
+      'Detalle de una meta de ahorro por UUID: derivados (balance, progressPct, nextContribution…), movements (aportes y retiros, cada uno con su presupuesto) y purchase {id, description, status} | null (deseo vinculado).',
+      { id: z.string().uuid().describe('Savings goal UUID') },
+      async ({ id }) => {
+        try {
+          return ok(await this.savingsGoalsService.findOne(id));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_savings_goal',
+      {
+        description:
+          'Crea una meta de ahorro. IMPORTANTE: materializa automáticamente totalMonths aportes planeados ("Aporte k/N — <nombre>", tipo ahorro, movimiento aporte, sumando exactamente targetAmount), uno por mes desde startMonth/startYear, y crea los presupuestos del mes que falten — NO uses create_expense para los aportes. purchaseId (opcional) vincula un deseo `pendiente` (404 si no existe, 400 si no está pendiente, 409 si ya tiene meta activa). name y targetAmount son obligatorios.',
+        inputSchema: z
+          .object({
+            name: z.string().min(1).max(255).describe('Nombre de la meta'),
+            targetAmount: z
+              .number()
+              .positive()
+              .describe('Monto objetivo en COP'),
+            totalMonths: z
+              .number()
+              .int()
+              .min(1)
+              .max(120)
+              .describe('Número de meses (aportes) del calendario'),
+            startMonth: z
+              .number()
+              .int()
+              .min(1)
+              .max(12)
+              .describe('Mes (1-12) del primer aporte'),
+            startYear: z
+              .number()
+              .int()
+              .min(2000)
+              .describe('Año del primer aporte'),
+            purchaseId: z
+              .string()
+              .uuid()
+              .optional()
+              .describe('Deseo (purchase) pendiente al que se vincula la meta'),
+            notes: z.string().optional().describe('Notas de la meta'),
+          })
+          .strict(),
+      },
+      async (dto) => {
+        try {
+          return ok(await this.savingsGoalsService.create(dto as any));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_savings_goal',
+      {
+        description:
+          'Actualiza una meta de ahorro ACTIVA (name, targetAmount, totalMonths, startMonth, startYear, notes; null borra las notas). Si cambia el calendario o el monto, solo se redistribuyen los aportes futuros no ejecutados; los ya ejecutados y vencidos no se tocan. Cambiar name actualiza la descripción de todos los aportes. 400 si no quedan meses futuros o la meta no está activa y se toca el calendario. No permite cambiar purchaseId ni status (usa purchase_savings_goal / cancel_savings_goal).',
+        inputSchema: z
+          .object({
+            id: z.string().uuid().describe('Savings goal UUID'),
+            name: z.string().min(1).max(255).optional(),
+            targetAmount: z.number().positive().optional(),
+            totalMonths: z.number().int().min(1).max(120).optional(),
+            startMonth: z.number().int().min(1).max(12).optional(),
+            startYear: z.number().int().min(2000).optional(),
+            notes: z.string().nullable().optional(),
+          })
+          .strict(),
+      },
+      async ({ id, ...dto }) => {
+        try {
+          return ok(await this.savingsGoalsService.update(id, dto as any));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'purchase_savings_goal',
+      {
+        description:
+          'Registra la compra de una meta ACTIVA con el monto real: crea un retiro ejecutado vinculado a la meta, elimina los aportes sin ejecutar del mes en curso en adelante, marca la meta como completada y pasa el deseo vinculado a `comprado`, todo en una transacción. El retiro va al presupuesto del mes de `date`, que se crea si no existe. Devuelve { goal, expenseId, contributionsRemoved, fundAdjustment } (el sobrante suma al fondo general, el faltante resta). Confirma con el usuario antes de ejecutarla: es difícil de revertir. 400 si la meta no está activa.',
+        inputSchema: z
+          .object({
+            id: z.string().uuid().describe('Savings goal UUID'),
+            amount: z
+              .number()
+              .positive()
+              .describe('Monto real de la compra en COP'),
+            date: z.string().date().describe('Fecha de la compra (YYYY-MM-DD)'),
+            description: z
+              .string()
+              .min(1)
+              .max(255)
+              .optional()
+              .describe('Descripción del retiro (default: nombre de la meta)'),
+            creditCardId: z
+              .string()
+              .uuid()
+              .optional()
+              .describe('Tarjeta de crédito con la que se pagó, si aplica'),
+          })
+          .strict(),
+      },
+      async ({ id, ...dto }) => {
+        try {
+          return ok(await this.savingsGoalsService.purchase(id, dto as any));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'cancel_savings_goal',
+      'Cancela una meta de ahorro ACTIVA: elimina los aportes sin ejecutar del mes actual en adelante y su saldo ejecutado vuelve al fondo general (totalBalance no cambia). No modifica el deseo vinculado. Devuelve la meta con status "cancelada". Confirma con el usuario antes de ejecutarla. 400 si la meta no está activa. No existe herramienta para borrar metas (solo UI).',
+      { id: z.string().uuid().describe('Savings goal UUID') },
+      async ({ id }) => {
+        try {
+          return ok(await this.savingsGoalsService.cancel(id));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+  }
+
+  // ─── Vehicles (spec-041) ──────────────────────────────────────────────────
+  // Sin tools de borrado: se archiva con `isActive: false`.
+
+  private registerVehicleTools(server: McpServer): void {
+    server.tool(
+      'list_vehicles',
+      'List vehicles, each with currentOdometer, wearCostPerKm, currentFuelPrice (per gallon, null if not set) and realKmPerGallon (measured between full-tank refuels)',
+      {
+        includeInactive: z
+          .boolean()
+          .optional()
+          .describe('Include archived vehicles (default: false)'),
+      },
+      async ({ includeInactive }) => {
+        try {
+          return ok(await this.vehiclesService.findAll(includeInactive));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'get_vehicle',
+      'Get a vehicle by UUID, with the same derived fields as list_vehicles. Its maintenance catalog is read with list_maintenance_items',
+      { id: vehicleIdSchema },
+      async ({ id }) => {
+        try {
+          return ok(await this.vehiclesService.findOne(id));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_vehicle',
+      {
+        description:
+          'Register a vehicle with its fuel type and two fuel economies (traffic jam and free flow, km per gallon).',
+        inputSchema: z
+          .object(vehicleFieldsSchema)
+          .strict()
+          .refine(
+            (data) =>
+              data.congestionSpeedKmh == null ||
+              data.freeFlowSpeedKmh == null ||
+              data.freeFlowSpeedKmh > data.congestionSpeedKmh,
+            {
+              message:
+                'freeFlowSpeedKmh debe ser mayor que congestionSpeedKmh.',
+            },
+          ),
+      },
+      async (dto) => {
+        try {
+          return ok(await this.vehiclesService.create(dto as CreateVehicleDto));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_vehicle',
+      {
+        description:
+          'Update a vehicle. isActive: false archives it (the only removal available here): the calculator still works, but new trips and refuels are rejected. plate, initialOdometer, debtId and notes accept null to clear them.',
+        inputSchema: z
+          .object(vehicleFieldsSchema)
+          .partial()
+          .extend({
+            id: vehicleIdSchema,
+            plate: z.string().max(10).nullable().optional(),
+            initialOdometer: odometerSchema.nullable().optional(),
+            debtId: z.string().uuid().nullable().optional(),
+            notes: z.string().nullable().optional(),
+            isActive: z.boolean().optional(),
+          })
+          .strict(),
+      },
+      async ({ id, ...dto }) => {
+        try {
+          return ok(
+            await this.vehiclesService.update(id, dto as UpdateVehicleDto),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_fuel_prices',
+      'Current price per gallon of each fuel type that has one: {fuelType, pricePerGallon, effectiveDate, source (manual | refuel)}',
+      {},
+      async () => {
+        try {
+          return ok(await this.fuelPricesService.findAll());
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_fuel_price',
+      {
+        description:
+          'Set the current price per gallon of a fuel type, shared by every vehicle using it. Saved trips are not affected. Not needed after create_vehicle_refuel, which updates the price on its own.',
+        inputSchema: z
+          .object({
+            fuelType: z.nativeEnum(FuelType),
+            pricePerGallon: positiveDecimal(2, 10_000_000).describe(
+              'COP per gallon',
+            ),
+            effectiveDate: dateSchema.optional().describe('Default: today'),
+          })
+          .strict(),
+      },
+      async ({ fuelType, ...dto }) => {
+        try {
+          return ok(
+            await this.fuelPricesService.upsert(
+              fuelType,
+              dto as UpsertFuelPriceDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_maintenance_items',
+      'Maintenance catalog of a vehicle (inactive items included). Wear cost per km = sum of price / intervalKm over active items',
+      { vehicleId: vehicleIdSchema },
+      async ({ vehicleId }) => {
+        try {
+          return ok(await this.maintenanceItemsService.findAll(vehicleId));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_maintenance_item',
+      {
+        description:
+          'Add an item to the maintenance catalog of a vehicle (price every intervalKm). It is a reference price, not an expense.',
+        inputSchema: z
+          .object({
+            vehicleId: vehicleIdSchema,
+            ...maintenanceItemFieldsSchema,
+          })
+          .strict(),
+      },
+      async ({ vehicleId, ...dto }) => {
+        try {
+          return ok(
+            await this.maintenanceItemsService.create(
+              vehicleId,
+              dto as CreateMaintenanceItemDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_maintenance_item',
+      {
+        description:
+          'Update a catalog item. Changing price or intervalKm does not alter saved trips. isActive: false excludes it from the wear cost. notes accepts null.',
+        inputSchema: z
+          .object(maintenanceItemFieldsSchema)
+          .partial()
+          .extend({
+            vehicleId: vehicleIdSchema,
+            itemId: z.string().uuid().describe('Catalog item UUID'),
+            notes: z.string().nullable().optional(),
+          })
+          .strict(),
+      },
+      async ({ vehicleId, itemId, ...dto }) => {
+        try {
+          return ok(
+            await this.maintenanceItemsService.update(
+              vehicleId,
+              itemId,
+              dto as UpdateMaintenanceItemDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'estimate_trip_cost',
+      'Calculate the cost of a trip WITHOUT saving anything: speedBand, effectiveKmPerGallon, gallons, fuelCost, wearCost, estimatedCost, costPerKm and warnings (NO_DURATION: jam assumed; EMPTY_MAINTENANCE_CATALOG: no wear; NO_FUEL_PRICE: costs are null). Works with archived vehicles. To save the trip use create_vehicle_trip',
+      {
+        vehicleId: vehicleIdSchema,
+        distanceKm: distanceSchema,
+        durationMinutes: durationSchema.optional(),
+        fuelPricePerGallon: positiveDecimal(2, 10_000_000)
+          .optional()
+          .describe('Price override for this calculation only; not saved'),
+      },
+      async ({ vehicleId, ...dto }) => {
+        try {
+          return ok(
+            await this.vehiclesService.estimateTrip(
+              vehicleId,
+              dto as TripEstimateDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_vehicle_trips',
+      'List saved trips of a vehicle with their estimated costs and the price snapshot used, newest first; filter by year/month of the trip date',
+      recordFiltersSchema,
+      async ({ vehicleId, ...query }) => {
+        try {
+          return ok(await this.vehicleTripsService.findAll(vehicleId, query));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_vehicle_trip',
+      {
+        description:
+          'Save a trip with its ESTIMATED fuel and wear cost. It does not create an expense for fuel or wear (never add one by hand). Only if tollsAmount + parkingAmount > 0 does it create ONE executed expense with their sum in the budget of that month. expenseType/creditCardId apply to that expense only. Fails (400) if the fuel type has no price or the vehicle is archived.',
+        inputSchema: z
+          .object({ vehicleId: vehicleIdSchema, ...tripFieldsSchema })
+          .strict(),
+      },
+      async ({ vehicleId, ...dto }) => {
+        try {
+          return ok(
+            await this.vehicleTripsService.create(
+              vehicleId,
+              dto as CreateTripDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_vehicle_trip',
+      {
+        description:
+          'Update a saved trip. Changing distance or duration recalculates with the saved price snapshot; recalculateWithCurrentPrices: true uses current prices. Setting tolls + parking to 0 or null DELETES the extras expense. durationMinutes, origin, destination, tollsAmount and parkingAmount accept null.',
+        inputSchema: z
+          .object(tripFieldsSchema)
+          .partial()
+          .extend({
+            vehicleId: vehicleIdSchema,
+            tripId: z.string().uuid().describe('Trip UUID'),
+            durationMinutes: durationSchema.nullable().optional(),
+            origin: z.string().max(120).nullable().optional(),
+            destination: z.string().max(120).nullable().optional(),
+            tollsAmount: extraAmountSchema('Tolls').nullable().optional(),
+            parkingAmount: extraAmountSchema('Parking').nullable().optional(),
+            recalculateWithCurrentPrices: z.boolean().optional(),
+          })
+          .strict(),
+      },
+      async ({ vehicleId, tripId, ...dto }) => {
+        try {
+          return ok(
+            await this.vehicleTripsService.update(
+              vehicleId,
+              tripId,
+              dto as UpdateTripDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_vehicle_refuels',
+      'List refuels of a vehicle, newest first, each with realKmPerGallon (null if it does not close a full-tank segment; computed over the whole history); filter by year/month',
+      recordFiltersSchema,
+      async ({ vehicleId, ...query }) => {
+        try {
+          return ok(await this.vehicleRefuelsService.findAll(vehicleId, query));
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_vehicle_refuel',
+      {
+        description:
+          'Register a real refuel. Creates the executed expense for totalAmount (do not add another one) and updates the fuel price if its date is not older than the current one. Fails (400) if the odometer contradicts refuels of other dates or the vehicle is archived.',
+        inputSchema: z
+          .object({ vehicleId: vehicleIdSchema, ...refuelFieldsSchema })
+          .strict(),
+      },
+      async ({ vehicleId, ...dto }) => {
+        try {
+          return ok(
+            await this.vehicleRefuelsService.create(
+              vehicleId,
+              dto as CreateRefuelDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_vehicle_refuel',
+      {
+        description:
+          'Update a refuel; amount, date and gallons are propagated to its expense, which stays in the same budget. station accepts null.',
+        inputSchema: z
+          .object(refuelFieldsSchema)
+          .partial()
+          .extend({
+            vehicleId: vehicleIdSchema,
+            refuelId: z.string().uuid().describe('Refuel UUID'),
+            station: z.string().max(120).nullable().optional(),
+          })
+          .strict(),
+      },
+      async ({ vehicleId, refuelId, ...dto }) => {
+        try {
+          return ok(
+            await this.vehicleRefuelsService.update(
+              vehicleId,
+              refuelId,
+              dto as UpdateRefuelDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'list_maintenance_records',
+      'List maintenance actually performed on a vehicle, newest first; filter by year/month',
+      recordFiltersSchema,
+      async ({ vehicleId, ...query }) => {
+        try {
+          return ok(
+            await this.maintenanceRecordsService.findAll(vehicleId, query),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'create_maintenance_record',
+      {
+        description:
+          'Register a maintenance actually performed. Creates its executed expense (do not add another one). updateCatalogPrice: true sets the price of the catalog item (itemId required) to amount.',
+        inputSchema: z
+          .object({
+            vehicleId: vehicleIdSchema,
+            ...maintenanceRecordFieldsSchema,
+            updateCatalogPrice: z
+              .boolean()
+              .optional()
+              .describe('Default false'),
+          })
+          .strict()
+          .refine((data) => !data.updateCatalogPrice || data.itemId != null, {
+            message: 'updateCatalogPrice requiere itemId.',
+          }),
+      },
+      async ({ vehicleId, ...dto }) => {
+        try {
+          return ok(
+            await this.maintenanceRecordsService.create(
+              vehicleId,
+              dto as CreateMaintenanceRecordDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.registerTool(
+      'update_maintenance_record',
+      {
+        description:
+          'Update a performed maintenance; amount, date and description are propagated to its expense, which stays in the same budget. itemId, odometer and notes accept null.',
+        inputSchema: z
+          .object(maintenanceRecordFieldsSchema)
+          .partial()
+          .extend({
+            vehicleId: vehicleIdSchema,
+            recordId: z.string().uuid().describe('Maintenance record UUID'),
+            itemId: z.string().uuid().nullable().optional(),
+            odometer: odometerSchema.nullable().optional(),
+            notes: z.string().nullable().optional(),
+          })
+          .strict(),
+      },
+      async ({ vehicleId, recordId, ...dto }) => {
+        try {
+          return ok(
+            await this.maintenanceRecordsService.update(
+              vehicleId,
+              recordId,
+              dto as UpdateMaintenanceRecordDto,
+            ),
+          );
+        } catch (e) {
+          return err(e);
+        }
+      },
+    );
+
+    server.tool(
+      'get_vehicle_monthly_summary',
+      'Monthly cost summary: estimated trip costs vs real spending (refuels, maintenance, trip extras, fixed expenses and loan installments), without double counting. With vehicleId returns one summary; without it, an array with every active vehicle',
+      {
+        year: z.number().int().min(2000).max(2100),
+        month: z.number().int().min(1).max(12),
+        vehicleId: vehicleIdSchema.optional(),
+      },
+      async ({ year, month, vehicleId }) => {
+        try {
+          return ok(
+            vehicleId
+              ? await this.vehicleSummaryService.findOne(vehicleId, year, month)
+              : await this.vehicleSummaryService.findAll(year, month),
+          );
         } catch (e) {
           return err(e);
         }

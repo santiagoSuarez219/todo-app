@@ -324,9 +324,15 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
   // ---------------------------------------------------------------------
   describe('AC-2: validación de los tres estados de un gasto', () => {
     it('crea un gasto solo con plannedAmount (planeado)', async () => {
+      // spec-040: un gasto sin fecha necesita budgetId.
+      const budget = await createBudget({
+        month: 11,
+        year: currentYear + 22,
+      });
       const response = await createExpense({
         description: '[E2E-035] AC2 — solo planeado',
         plannedAmount: 250000,
+        budgetId: budget.body.data.id,
       });
       expect(response.body.data.plannedAmount).not.toBeNull();
       expect(response.body.data.amount).toBeNull();
@@ -416,7 +422,7 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
       ).toBe(budgetId);
     });
 
-    it('deja budgetId null cuando el mes no tiene presupuesto, y no crea uno', async () => {
+    it('crea el presupuesto del mes cuando no existe (spec-040)', async () => {
       const year = currentYear + 24;
       const month = 6;
 
@@ -433,18 +439,17 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
         date: dateInMonth(year, month),
       });
 
-      expect(
-        expenseResponse.body.data.budget?.id ??
-          expenseResponse.body.data.budgetId ??
-          null,
-      ).toBeNull();
-
       const after = await api()
         .get('/api/v1/finances/budgets')
         .query({ year, month })
         .set('Cookie', authCookies)
         .expect(200);
-      expect(after.body.data.length).toBe(0);
+      expect(after.body.data.length).toBe(1);
+      createdBudgetIds.push(after.body.data[0].id);
+      expect(
+        expenseResponse.body.data.budget?.id ??
+          expenseResponse.body.data.budgetId,
+      ).toBe(after.body.data[0].id);
     });
   });
 
@@ -680,9 +685,15 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
       });
       expect(destBudget.status).toBe(201);
 
+      // spec-040: un gasto sin fecha necesita budgetId.
+      const sourceBudget = await createBudget({
+        month: 11,
+        year: currentYear + 30,
+      });
       const source = await createExpense({
         description: '[E2E-035] AC7 — duplicar gasto plan-only',
         plannedAmount: 300000,
+        budgetId: sourceBudget.body.data.id,
       });
 
       const response = await api()
@@ -703,10 +714,16 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
       expect(persisted.budget?.id).toBe(destBudget.body.data.id);
     });
 
-    it('duplicar un gasto plan-only a un mes sin presupuesto queda suelto, sin crear uno nuevo', async () => {
+    it('duplicar un gasto plan-only a un mes sin presupuesto lo crea (spec-040)', async () => {
+      // spec-040: un gasto sin fecha necesita budgetId.
+      const sourceBudget = await createBudget({
+        month: 5,
+        year: currentYear + 30,
+      });
       const source = await createExpense({
         description: '[E2E-035] AC7 — duplicar gasto plan-only sin destino',
         plannedAmount: 150000,
+        budgetId: sourceBudget.body.data.id,
       });
 
       const response = await api()
@@ -717,7 +734,8 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
 
       createdExpenseIds.push(response.body.data.id);
       const persisted = await getExpense(response.body.data.id);
-      expect(persisted.budget).toBeNull();
+      expect(persisted.budget).not.toBeNull();
+      createdBudgetIds.push(persisted.budget.id);
 
       const budgetsCheck = await api()
         .get('/api/v1/finances/budgets')
@@ -727,7 +745,7 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
       expect(
         (budgetsCheck.body.data as Array<{ month: number; year: number }>)
           .filter((b) => b.month === 8 && b.year === currentYear + 30),
-      ).toHaveLength(0);
+      ).toHaveLength(1);
     });
   });
 

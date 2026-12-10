@@ -1,4 +1,4 @@
-import { Routes, Route, Outlet } from 'react-router-dom';
+import { Routes, Route, Outlet, Navigate } from 'react-router-dom';
 import MainLayout from './components/layout/MainLayout';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import Login from './pages/Login';
@@ -11,15 +11,17 @@ import OverdueView from './pages/OverdueView';
 import BacklogView from './pages/BacklogView';
 import ScheduleView from './pages/ScheduleView';
 import FinancesDashboard from './pages/finances/FinancesDashboard';
-import ExpensesView from './pages/finances/ExpensesView';
-import IncomesView from './pages/finances/IncomesView';
 import PurchasesView from './pages/finances/PurchasesView';
 import AccountsView from './pages/finances/AccountsView';
 import CreditCardsView from './pages/finances/CreditCardsView';
-import CdtsView from './pages/finances/CdtsView';
 import BudgetsView from './pages/finances/BudgetsView';
 import BudgetDetailView from './pages/finances/BudgetDetailView';
+import CurrentBudgetRedirect from './pages/finances/budget-detail/CurrentBudgetRedirect';
 import DebtsView from './pages/finances/DebtsView';
+import SavingsView from './pages/finances/SavingsView';
+import SavingsGoalDetailView from './pages/finances/SavingsGoalDetailView';
+import VehiclesView from './pages/vehicles/VehiclesView';
+import VehicleDetailView from './pages/vehicles/VehicleDetailView';
 
 function FinancesLayout() {
   return (
@@ -61,17 +63,22 @@ export default function App() {
           <Route path="activities/overdue" element={<OverdueView />} />
           <Route path="activities/backlog" element={<BacklogView />} />
           <Route path="activities/schedule" element={<ScheduleView />} />
+          {/* spec-041: fuera de FinancesLayout para que sirva en móvil. */}
+          <Route path="vehicles" element={<VehiclesView />} />
+          <Route path="vehicles/:id" element={<VehicleDetailView />} />
           <Route element={<FinancesLayout />}>
             <Route path="finances" element={<FinancesDashboard />} />
-            <Route path="finances/expenses" element={<ExpensesView />} />
-            <Route path="finances/incomes" element={<IncomesView />} />
+            <Route path="finances/expenses" element={<CurrentBudgetRedirect />} />
+            <Route path="finances/incomes" element={<CurrentBudgetRedirect />} />
             <Route path="finances/purchases" element={<PurchasesView />} />
             <Route path="finances/accounts" element={<AccountsView />} />
             <Route path="finances/credit-cards" element={<CreditCardsView />} />
-            <Route path="finances/cdts" element={<CdtsView />} />
+            <Route path="finances/cdts" element={<Navigate to="/finances" replace />} />
             <Route path="finances/budgets" element={<BudgetsView />} />
             <Route path="finances/budgets/:id" element={<BudgetDetailView />} />
             <Route path="finances/debts" element={<DebtsView />} />
+            <Route path="finances/savings" element={<SavingsView />} />
+            <Route path="finances/savings/goals/:id" element={<SavingsGoalDetailView />} />
           </Route>
         </Route>
       </Route>

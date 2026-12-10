@@ -50,11 +50,24 @@ export default function BudgetsView() {
   const [toDelete, setToDelete] = useState<Budget | null>(null);
   const [duplicateFrom, setDuplicateFrom] = useState<Budget | null>(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [duplicateSuccess, setDuplicateSuccess] = useState<DuplicateBudgetResult | null>(null);
 
-  async function handleSubmit(dto: CreateBudgetDto) {
-    await create(dto);
+  function closeCreateModal() {
     setModalOpen(false);
+    setCreateError(null);
+  }
+
+  // spec-040 (T4): el mes puede estar ocupado por un presupuesto auto-creado.
+  async function handleSubmit(dto: CreateBudgetDto) {
+    try {
+      setCreateError(null);
+      await create(dto);
+      closeCreateModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Error desconocido';
+      setCreateError(translateBudgetError(message));
+    }
   }
 
   async function handleDuplicate(dto: { month: number; year: number; name?: string }) {
@@ -154,8 +167,15 @@ export default function BudgetsView() {
       </div>
 
       {modalOpen && (
-        <Modal title="Nuevo presupuesto" onClose={() => setModalOpen(false)}>
-          <BudgetForm onSubmit={handleSubmit} onCancel={() => setModalOpen(false)} loading={isCreating} />
+        <Modal title="Nuevo presupuesto" onClose={closeCreateModal}>
+          <div className="space-y-4">
+            {createError && (
+              <div role="alert" className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-sm text-red-700 dark:text-red-300">
+                {createError}
+              </div>
+            )}
+            <BudgetForm onSubmit={handleSubmit} onCancel={closeCreateModal} loading={isCreating} />
+          </div>
         </Modal>
       )}
 
@@ -216,9 +236,14 @@ export default function BudgetsView() {
           toDelete
             ? (() => {
                 const { count, total } = executedStats(toDelete);
+                // spec-039: los aportes de meta del mes se borran en cascada (también los ejecutados) y bajan el saldo de la meta.
+                const goalCount = (toDelete.expenses ?? []).filter((e) => e.savingsGoal && e.savingsMovement === 'aporte').length;
+                const goalWarning = goalCount > 0
+                  ? ` Incluye ${goalCount} aporte${goalCount !== 1 ? 's' : ''} de meta de ahorro: se borran también (aunque estén ejecutados) y baja el saldo de la meta.`
+                  : ' Si tiene aportes de metas de ahorro, también se borran (aunque estén ejecutados) y baja el saldo de la meta.';
                 return count > 0
-                  ? `¿Eliminar "${toDelete.name}"? Se eliminarán en cascada todos sus gastos, incluidos ${count} ya ejecutado${count !== 1 ? 's' : ''} por un total de ${COP.format(total)}. Esta acción no se puede deshacer.`
-                  : `¿Eliminar "${toDelete.name}"? Se eliminarán también todos sus gastos planeados. Esta acción no se puede deshacer.`;
+                  ? `¿Eliminar "${toDelete.name}"? Se eliminarán en cascada todos sus gastos, incluidos ${count} ya ejecutado${count !== 1 ? 's' : ''} por un total de ${COP.format(total)}.${goalWarning} Los ingresos del mes no se borran. Esta acción no se puede deshacer.`
+                  : `¿Eliminar "${toDelete.name}"? Se eliminarán también todos sus gastos planeados.${goalWarning} Los ingresos del mes no se borran. Esta acción no se puede deshacer.`;
               })()
             : ''
         }

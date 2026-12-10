@@ -182,6 +182,29 @@ distingue por **ícono**, no por color (la paleta de estados ya está ocupada):
 rayo = `autonomous`, reloj = `cowork_async`, personas = `cowork`. Sin modo
 (`null`) no se renderiza.
 
+### Chip de movimiento de ahorro (spec-039)
+
+`SavingsMovementBadge`: sin tokens nuevos. El movimiento se distingue por
+**flecha + estilo**, no solo por color. Solo se muestra en gastos de tipo
+`ahorro` con `savingsMovement`.
+
+| Movimiento | Clases | Ícono |
+|------------|--------|-------|
+| `aporte` | `bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300` (chip verde de `ahorro`) | ↑ |
+| `retiro` | `border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300` (chip neutro con borde, patrón `ModeBadge`) | ↓ |
+
+Estado de las metas (`lib/savings.ts`): `activa` = azul info, `completada` =
+verde, `cancelada` = gris (mismas clases que los badges de estado).
+El chip "Meta: <nombre>" usa el estilo neutro gris (gasto) o verde (deseo en
+`PurchaseCard`, enlazado al detalle de la meta).
+
+### Chip de vehículo (spec-041)
+
+`VehicleChip`: sin tokens nuevos. Chip **neutro con borde** (mismas clases que
+`ModeBadge`) con **ícono de carro** y el nombre del vehículo; texto oculto
+"Vehículo:" para lectores de pantalla. Se muestra junto a la descripción del
+gasto en la tabla del presupuesto. Sin vehículo no se renderiza.
+
 ### Badges de prioridad
 
 | Priority | Clases |
@@ -211,3 +234,5 @@ rayo = `autonomous`, reloj = `cowork_async`, personas = `cowork`. Sin modo
 | `src/components/PriorityBadge.tsx` | Badge de prioridad |
 | `src/components/EnergyIndicator.tsx` | Indicador de energía |
 | `src/components/ModeBadge.tsx` | Chip del modo de colaboración con Claude |
+| `src/components/finances/SavingsMovementBadge.tsx` | Chip aporte/retiro de ahorro (spec-039) |
+| `src/components/vehicles/VehicleChip.tsx` | Chip de vehículo en gastos (spec-041) |

@@ -1,4 +1,5 @@
-import type { Purchase, PurchasePriority, PurchaseStore, PurchaseStatus } from '../../types';
+import { Link } from 'react-router-dom';
+import type { Purchase, PurchasePriority, PurchaseStore, PurchaseStatus, SavingsGoal } from '../../types';
 
 const PRIORITY_LABELS: Record<PurchasePriority, string> = {
   alta: 'Alta',
@@ -49,6 +50,14 @@ function TrashIcon() {
   );
 }
 
+function GoalIcon() {
+  return (
+    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5" />
+    </svg>
+  );
+}
+
 function LinkIcon() {
   return (
     <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -61,9 +70,15 @@ interface Props {
   purchase: Purchase;
   onEdit: (purchase: Purchase) => void;
   onDelete: (purchase: Purchase) => void;
+  /** spec-039: meta de ahorro vinculada al deseo (mapa purchaseId → meta, T6). */
+  goal?: SavingsGoal | null;
+  /** spec-039: "Crear meta" — solo para deseos pendientes sin meta activa. */
+  onCreateGoal?: (purchase: Purchase) => void;
 }
 
-export default function PurchaseCard({ purchase, onEdit, onDelete }: Props) {
+export default function PurchaseCard({ purchase, onEdit, onDelete, goal, onCreateGoal }: Props) {
+  const canCreateGoal =
+    !!onCreateGoal && purchase.status === 'pendiente' && goal?.status !== 'activa';
   const isDiscarded = purchase.status === 'descartado';
 
   return (
@@ -102,6 +117,20 @@ export default function PurchaseCard({ purchase, onEdit, onDelete }: Props) {
             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
               {STORE_LABELS[purchase.store]}
             </span>
+            {goal && (
+              <Link
+                to={`/finances/savings/goals/${goal.id}`}
+                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full hover:underline ${
+                  goal.status === 'activa'
+                    ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
+                title={`Ver la meta de ahorro (${goal.status})`}
+              >
+                Meta: {goal.name}
+                {goal.status !== 'activa' && ` (${goal.status})`}
+              </Link>
+            )}
           </div>
         </div>
 
@@ -112,6 +141,16 @@ export default function PurchaseCard({ purchase, onEdit, onDelete }: Props) {
             </span>
           )}
           <div className="flex items-center gap-1">
+            {canCreateGoal && (
+              <button
+                onClick={() => onCreateGoal(purchase)}
+                title="Crear una meta de ahorro para este deseo"
+                className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500 hover:text-green-700 dark:hover:text-green-400 px-1.5 py-1 rounded hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
+              >
+                <GoalIcon />
+                <span>Crear meta</span>
+              </button>
+            )}
             <button
               onClick={() => onEdit(purchase)}
               title="Editar"

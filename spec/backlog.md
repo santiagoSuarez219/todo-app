@@ -211,6 +211,7 @@
   presupuesto. Corregirlo implica cambiar el texto a algo como "Sin plan" o
   agregar una condición/etiqueta separada para "sin presupuesto" basada en
   `expense.budget == null`.
+  **Cerrado por spec-040:** `ExpenseCard` se eliminó.
 - **Inconsistencia de nombre del identificador entre tools MCP del dominio
   de finanzas.** (`backend/src/mcp/mcp.service.ts`) — `update_expense`
   espera el campo `id`; `duplicate_expense` espera `expenseId`;
@@ -318,7 +319,7 @@
   de eslint por archivo en `e2e-034`, `e2e-035`, `e2e-036`): tiparlo con
   helpers reduciría el ruido de `npm run lint`.
 - **`npm run lint` del frontend falla con 4 errores** en archivos ajenos a
-  spec-036: `pages/Login.tsx:38`, `pages/finances/ExpensesView.tsx:151` y
+  spec-036: `pages/Login.tsx:38` y (`ExpensesView.tsx` se eliminó en spec-040)
   `services/auth.service.ts:5,14`.
 - **Aviso de chunk > 500 kB en `npm run build` del frontend** (code-splitting
   por ruta pendiente).
@@ -341,3 +342,96 @@
   silencio a la lista por defecto; los casts a `any` del bloque de spec-036 en
   `activities.service.spec.ts:1902-1915` ya no hacen falta; `CLAUDE.md` raíz,
   "Entidades del dominio → Activity", no menciona `mode`.
+
+## spec-038 — Navegación entre presupuestos y orden de gastos
+
+- **`paymentDate` no se muestra ni edita en `ExpenseForm` / `ExpensesView`.**
+  Solo se gestiona desde el detalle del presupuesto y el MCP. Como
+  `ExpenseForm` no envía el campo, un PATCH desde allí no la borra. Posible
+  mejora: exponerla en la vista de gastos.
+  **Cerrado por spec-040:** `ExpensesView` se eliminó.
+- **La edición inline de `BudgetDetailView` no puede borrar `plannedAmount`,
+  `amount` ni `date`** (preexistente a spec-038). En `saveEditing`, vaciar el
+  campo asigna `undefined`, que JSON omite, así que el backend conserva el
+  valor. Solución: enviar `null` explícito (y que el DTO lo admita), como ya
+  se hace con `paymentDate`.
+  **Cerrado por spec-040:** la edición inline envía `null`.
+- **Orden de gastos al duplicar un presupuesto.** Las copias comparten
+  `createdAt` (`now()` de la transacción) y `sortBudgetExpenses()` desempata por
+  `id`, así que los gastos sin fecha de pago no conservan el orden relativo del
+  origen (visto en test-038, TC-038-007). Mejora: escalonar `createdAt` o
+  preservar el orden al copiar.
+- **El botón de navegación deshabilitado se ve muy tenue en modo oscuro**
+  (`opacity-30`); el modo claro no se verificó (test-038, TC-038-002).
+
+## spec-035 — e2e con datos reales
+
+- Los casos `AC-9` de deudas ("editar la deuda regenera solo las cuotas
+  futuras" y "eliminar la deuda desasocia las cuotas vencidas…") buscan la cuota
+  en `GET /expenses?year&month`, que pagina de 20 en 20. Con una copia de
+  producción (muchos gastos en el mes actual y el anterior) la cuota queda fuera
+  de la primera página y fallan (44/46 al correr `e2e-035` contra Neon, 2026-12-09).
+  Sin confirmar contra una base limpia; si el diagnóstico es correcto, pasar
+  `limit=100` en esas consultas.
+
+## spec-039 — Ahorros y metas (fuera de alcance)
+
+- `sync-contributions` idempotente para metas (equivalente a
+  `sync-budget-items` de deudas): recrear aportes futuros borrados a mano.
+- Reabrir metas completadas o canceladas.
+- Aportes extraordinarios con regeneración automática del calendario.
+- Completar una meta automáticamente al alcanzar el objetivo (hoy sigue
+  `activa` hasta registrar la compra o cancelarla).
+- Vincular el ahorro a una `Account` real.
+- Varios bolsillos libres además del fondo general.
+- Exponer `delete_savings_goal` en el MCP (hoy solo REST/UI, como `delete_debt`).
+- Corregir en el `CLAUDE.md` raíz la plantilla del nombre e2e
+  (`e2e-NNN-slug.spec.ts`): Jest solo ejecuta `*.e2e-spec.ts`.
+- e2e 039, AC-6 "una meta activa aparta su saldo ejecutado": un 404 aislado en
+  `POST /finances/savings/goals` (2026-12-09, contra Neon) que no se reprodujo.
+  Si reaparece, imprimir el cuerpo de la respuesta.
+- Faltan casos e2e de la 039 para las guardas de la revisión: 400 al cambiar
+  `budgetId` de un aporte materializado; 400 ante `null` en un campo no nulable
+  de `PATCH /finances/savings/goals/:id`; `purchase` no marca `comprado` un deseo
+  que ya no está `pendiente`.
+- Al reducir `totalMonths` con un aporte adelantado fuera del calendario nuevo,
+  se conserva con descripción "Aporte k/N" con k > N.
+
+## spec-040 — Presupuesto unificado
+
+- **La migración 005 usa el `createdAt` en UTC** para los gastos sin fecha: uno
+  creado a fin de mes por la noche (hora de Colombia) cae en el mes siguiente.
+- **El filtro "Solo planeados" del detalle significa "sin ejecutar"**: un gasto
+  con plan y ejecución solo aparece en "Solo ejecutados" (ronda test-040,
+  TC-040-006). Se conservó el criterio del filtro `planned` de la API.
+- **La barra de scroll horizontal de la tabla de gastos se ve blanca en modo
+  oscuro** (TC-040-016).
+- **Sin probar:** la redirección de `/finances/expenses` cuando el mes en curso
+  no tiene presupuesto (TC-040-002).
+- **Los e2e de specs anteriores (035, 037, 038) no borran los presupuestos que
+  ahora se auto-crean**: dejan residuo en la base de pruebas y `e2e-038` AC-3
+  depende de que nadie deje presupuestos de años posteriores a los suyos.
+
+## spec-041 — Vehículos, trayectos y costos
+
+- Alertas de "próximo mantenimiento" (último odómetro + intervalo).
+- Tabla de historial de precios de combustible.
+- Vehículos eléctricos (kWh).
+- Importar trayectos desde GPS / Google Maps.
+- Bloqueo bidireccional entre `Expense` y su registro de vehículo (hoy editar
+  el gasto desde el presupuesto no actualiza el registro).
+- `vehicleId` en metas de ahorro.
+- Editar la fecha de un tanqueo o borrarlo no recalcula el precio vigente del
+  combustible: un tanqueo con fecha futura equivocada impide que los siguientes
+  lo actualicen hasta esa fecha. Se corrige a mano desde `/vehicles`.
+- `assertOdometer` corre fuera de la transacción: dos tanqueos simultáneos
+  pueden dejar odómetros incoherentes.
+- Al pasar un gasto generado a aporte de ahorro, el 400 habla del vehículo y no
+  del tipo.
+- e2e: `app.e2e` (`GET /`) y `auth.e2e` TC-014 fallan también en `development`;
+  `spec-039` es intermitente contra una base remota (tiempos de espera).
+- Calculadora: el texto "Solo para este cálculo" bajo el precio manual quedó
+  desactualizado (al guardar el trayecto se ofrece registrarlo).
+- La confirmación de precio muestra el tipo en minúscula ("extra").
+- Formulario de vehículo: los campos se desalinean cuando un rótulo ocupa dos líneas.
+- El filtro de año de la lista de presupuestos solo llega a 2029 (anterior a spec-041).

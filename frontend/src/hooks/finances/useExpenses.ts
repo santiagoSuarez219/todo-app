@@ -6,7 +6,7 @@ import {
   updateExpense,
   deleteExpense,
   duplicateExpense,
-  type GetExpensesFilters,
+  type ExpensesExtraFilters,
 } from '../../services/finances/expenses.service';
 import type { CreateExpenseDto, UpdateExpenseDto, DuplicateExpenseDto, PaginationParams } from '../../types';
 
@@ -15,7 +15,7 @@ export function useExpenses(
   year?: number,
   month?: number,
   search?: string,
-  filters?: Pick<GetExpensesFilters, 'budgetId' | 'planned' | 'executed'>,
+  filters?: ExpensesExtraFilters,
 ) {
   return useQuery({
     queryKey: ['expenses', params, year, month, search, filters],
@@ -44,6 +44,8 @@ export function useCreateExpense() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -55,6 +57,8 @@ export function useUpdateExpense() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -66,6 +70,8 @@ export function useDeleteExpense() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -77,6 +83,8 @@ export function useDuplicateExpense() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
+      qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }

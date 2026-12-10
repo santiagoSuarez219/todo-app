@@ -159,8 +159,8 @@ Se agrega un quinto tipo, `trabajo`.
       aprueba D1.
 
 ### Fase 6 — Pruebas
-- [x] Pruebas automáticas: `npm run test` (120/120) y `e2e-037` (10/10, contra la rama de Neon `test-spec-037`). **No se corrió la suite e2e completa** (los demás e2e tienen la base fija en `localhost:5433` y no hay base local); decisión del usuario 2026-12-09: el spec no toca otra lógica. `TC-MCP-037-002` queda pendiente para después del despliegue.
-- [x] Ronda manual de `test-037` con el usuario (6/7 aprobados; TC-MCP-037-002 diferido a después del despliegue).
+- [x] Pruebas automáticas: `npm run test` (120/120) y `e2e-037` (10/10, contra la rama de Neon `test-spec-037`). **No se corrió la suite e2e completa** (los demás e2e tienen la base fija en `localhost:5433` y no hay base local); decisión del usuario 2026-12-09: el spec no toca otra lógica. `TC-MCP-037-002` se aprobó tras el despliegue (2026-12-09).
+- [x] Ronda manual de `test-037` con el usuario (7/7 aprobados; TC-MCP-037-002 aprobado tras el despliegue).
 - [x] `@reviewer` antes de `[DONE]`: APROBADO.
 
 ## Criterios de aceptación

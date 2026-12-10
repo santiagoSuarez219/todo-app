@@ -5,6 +5,7 @@ import { Income } from './entities/income.entity';
 import { CreateIncomeDto } from './dto/create-income.dto';
 import { UpdateIncomeDto } from './dto/update-income.dto';
 import { IncomesQueryDto } from './dto/incomes-query.dto';
+import { findOrCreateBudgetForDate } from './budget-calendar.util';
 
 @Injectable()
 export class IncomesService {
@@ -13,9 +14,14 @@ export class IncomesService {
     private readonly incomesRepository: Repository<Income>,
   ) {}
 
+  // spec-040: el ingreso no guarda `budgetId` (se asocia por fecha), pero el
+  // presupuesto de su mes se crea si falta para que sea visible.
   create(dto: CreateIncomeDto): Promise<Income> {
     const income = this.incomesRepository.create(dto);
-    return this.incomesRepository.save(income);
+    return this.incomesRepository.manager.transaction(async (manager) => {
+      await findOrCreateBudgetForDate(manager, dto.date);
+      return manager.save(income);
+    });
   }
 
   findAll({ page = 1, limit = 20, year, month }: IncomesQueryDto): Promise<Income[]> {
@@ -40,8 +46,12 @@ export class IncomesService {
 
   async update(id: string, dto: UpdateIncomeDto): Promise<Income> {
     const income = await this.findOne(id);
+    const newDate = dto.date && dto.date !== income.date ? dto.date : null;
     Object.assign(income, dto);
-    return this.incomesRepository.save(income);
+    return this.incomesRepository.manager.transaction(async (manager) => {
+      if (newDate) await findOrCreateBudgetForDate(manager, newDate);
+      return manager.save(income);
+    });
   }
 
   async remove(id: string): Promise<void> {

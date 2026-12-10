@@ -11,6 +11,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { ExpenseType } from '../../common/enums/expense-type.enum';
+import { SavingsMovement } from '../../common/enums/savings-movement.enum';
 
 // spec-035: amount/date dejan de ser obligatorios — un gasto puede nacer
 // solo planeado (plannedAmount, sin amount/date). La validación cruzada
@@ -42,6 +43,15 @@ export class CreateExpenseDto {
   date?: string;
 
   @ApiPropertyOptional({
+    example: '2026-06-05',
+    description:
+      'Fecha planeada de pago (spec-038). Independiente de `date` (ejecución real).',
+  })
+  @IsDateString()
+  @IsOptional()
+  paymentDate?: string;
+
+  @ApiPropertyOptional({
     example: 150000,
     description: 'Monto planeado del presupuesto.',
   })
@@ -57,7 +67,7 @@ export class CreateExpenseDto {
   @ApiPropertyOptional({
     example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     description:
-      'Presupuesto al que pertenece. Si se omite y `date` cae en un mes con presupuesto, se asigna automáticamente.',
+      'Presupuesto al que pertenece. Si se omite, se asigna el del mes de `date` (se crea si no existe). Obligatorio si no hay `date`.',
   })
   @IsUUID()
   @IsOptional()
@@ -67,4 +77,31 @@ export class CreateExpenseDto {
   @IsUUID()
   @IsOptional()
   creditCardId?: string;
+
+  @ApiPropertyOptional({
+    enum: SavingsMovement,
+    description:
+      'Solo para type `ahorro` (spec-039): `aporte` aumenta los ahorros (default), `retiro` sale de ellos y no suma a los totales del mes.',
+  })
+  @IsEnum(SavingsMovement)
+  @IsOptional()
+  savingsMovement?: SavingsMovement;
+
+  @ApiPropertyOptional({
+    example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    description:
+      'Meta de ahorro activa a la que se vincula el movimiento (spec-039). Solo para type `ahorro`.',
+  })
+  @IsUUID()
+  @IsOptional()
+  savingsGoalId?: string;
+
+  @ApiPropertyOptional({
+    example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    description:
+      'Vehículo al que se atribuye el gasto (spec-041). No aplica a aportes de ahorro.',
+  })
+  @IsUUID()
+  @IsOptional()
+  vehicleId?: string;
 }

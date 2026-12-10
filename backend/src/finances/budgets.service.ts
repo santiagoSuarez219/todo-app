@@ -1,20 +1,28 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { Income } from './entities/income.entity';
 import { Expense } from './entities/expense.entity';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
+import { VehicleTrip } from '../vehicles/entities/vehicle-trip.entity';
+import { VehicleRefuel } from '../vehicles/entities/vehicle-refuel.entity';
+import { VehicleMaintenanceRecord } from '../vehicles/entities/vehicle-maintenance-record.entity';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { DuplicateBudgetDto } from './dto/duplicate-budget.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { ExpenseType } from '../common/enums/expense-type.enum';
+import { SavingsMovement } from '../common/enums/savings-movement.enum';
 import { ExpensesService } from './expenses.service';
 import { withExecutionStatus } from './expense-execution-status.util';
+import { sortBudgetExpenses } from './budget-expense-order.util';
+import { insertBudgetIfMissing } from './budget-calendar.util';
 
 // spec-035: reemplaza a BudgetTypeSummary (que sumaba plannedAmount de
 // BudgetItem y amount de Expense en el mismo acumulador — la causa del
@@ -28,12 +36,33 @@ export interface TypeBreakdown {
   executedPct: number;
 }
 
+// spec-039: retiros de ahorros del mes. Quedan fuera de los totales y de
+// `byType` (esa plata ya se contó al aportar) y se reportan aparte.
+export interface SavingsWithdrawals {
+  planned: number;
+  executed: number;
+  pending: number;
+  count: number;
+}
+
+// spec-038: presupuesto vecino (anterior/siguiente en orden cronológico).
+export interface BudgetNeighbor {
+  id: string;
+  name: string;
+  month: number;
+  year: number;
+}
+
 export interface BudgetDetail extends Budget {
+  previousBudget: BudgetNeighbor | null;
+  nextBudget: BudgetNeighbor | null;
   totalIncome: number;
+  incomes: Income[];
   plannedTotal: number;
   executedTotal: number;
   variance: number;
   byType: TypeBreakdown[];
+  savingsWithdrawals: SavingsWithdrawals;
 }
 
 export interface BudgetListItem extends Budget {
@@ -59,6 +88,7 @@ export interface MonthlySummary {
   unplannedTotal: number;
   byType: TypeBreakdown[];
   cardTotals: CardTotal[];
+  savingsWithdrawals: SavingsWithdrawals;
 }
 
 export interface DuplicateBudgetResult {
@@ -86,6 +116,16 @@ export class BudgetsService {
   ) {}
 
   async create(dto: CreateBudgetDto): Promise<Budget> {
+    // spec-040 (T4): el mes puede estar ocupado por un presupuesto auto-creado.
+    const existing = await this.budgetsRepository.findOneBy({
+      month: dto.month,
+      year: dto.year,
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Budget already exists for month ${dto.month}/${dto.year}`,
+      );
+    }
     const budget = this.budgetsRepository.create({
       name: dto.name,
       month: dto.month,
@@ -105,6 +145,9 @@ export class BudgetsService {
       .createQueryBuilder('budget')
       .leftJoinAndSelect('budget.expenses', 'expenses')
       .leftJoinAndSelect('expenses.debt', 'expensesDebt')
+      // spec-039: la UI cuenta los aportes de meta al advertir el borrado.
+      .leftJoin('expenses.savingsGoal', 'expensesGoal')
+      .addSelect(['expensesGoal.id', 'expensesGoal.name'])
       .orderBy('budget.year', 'DESC')
       .addOrderBy('budget.month', 'DESC')
       .skip((page - 1) * limit)
@@ -117,11 +160,7 @@ export class BudgetsService {
     return budgets.map((budget) => ({
       ...budget,
       expenses: (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
-      plannedTotal: (budget.expenses ?? []).reduce(
-        (sum, e) =>
-          sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
-        0,
-      ),
+      plannedTotal: this.sumPlanned(budget.expenses ?? []),
     }));
   }
 
@@ -131,44 +170,154 @@ export class BudgetsService {
       .leftJoinAndSelect('budget.expenses', 'expenses')
       .leftJoinAndSelect('expenses.debt', 'expensesDebt')
       .leftJoinAndSelect('expenses.creditCard', 'expensesCreditCard')
+      .leftJoin('expenses.savingsGoal', 'expensesGoal')
+      .addSelect(['expensesGoal.id', 'expensesGoal.name'])
+      .leftJoinAndSelect('expenses.vehicle', 'expensesVehicle')
       .where('budget.id = :id', { id })
       .getOne();
 
     if (!budget) throw new NotFoundException(`Budget ${id} not found`);
 
-    const totalIncome = await this.incomesRepository
+    // spec-040: los ingresos del mes viajan con el detalle (se asocian por fecha).
+    const incomes = await this.incomesRepository
       .createQueryBuilder('income')
-      .select('COALESCE(SUM(income.amount), 0)', 'total')
       .where('EXTRACT(month FROM income.date) = :month', {
         month: budget.month,
       })
       .andWhere('EXTRACT(year FROM income.date) = :year', { year: budget.year })
-      .getRawOne()
-      .then((r) => Number(r.total));
+      .orderBy('income.date', 'ASC')
+      .addOrderBy('income.createdAt', 'ASC')
+      .getMany();
+    // Suma en centavos para no arrastrar error de coma flotante.
+    const totalIncome =
+      incomes.reduce((sum, i) => sum + Math.round(Number(i.amount) * 100), 0) /
+      100;
 
-    const expenses = (budget.expenses ?? []).map((e) => withExecutionStatus(e));
+    const expenses = sortBudgetExpenses(
+      (budget.expenses ?? []).map((e) => {
+        // spec-041: del vehículo solo viaja `{ id, name }`.
+        if (e.vehicle) {
+          e.vehicle = { id: e.vehicle.id, name: e.vehicle.name } as Vehicle;
+        }
+        return withExecutionStatus(e);
+      }),
+    );
+    await this.markGeneratedByVehicle(expenses);
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
     const byType = this.computeTypeBreakdown(expenses, totalIncome);
+    const { previousBudget, nextBudget } = await this.findNeighbors(
+      budget.year,
+      budget.month,
+    );
 
     return {
       ...budget,
+      expenses,
+      previousBudget,
+      nextBudget,
       totalIncome,
+      incomes,
       plannedTotal,
       executedTotal,
       variance: plannedTotal - executedTotal,
       byType,
+      savingsWithdrawals: this.computeSavingsWithdrawals(expenses),
     };
   }
 
-  private sumPlanned(expenses: Expense[]): number {
+  // spec-041: la UI bloquea el vehículo de los gastos que generó un tanqueo,
+  // un mantenimiento o los peajes de un trayecto.
+  private async markGeneratedByVehicle(expenses: Expense[]): Promise<void> {
+    const ids = expenses.filter((e) => e.vehicle).map((e) => e.id);
+    if (ids.length === 0) return;
+    const { manager } = this.dataSource;
+    const [refuels, records, trips] = await Promise.all([
+      manager.findBy(VehicleRefuel, { expenseId: In(ids) }),
+      manager.findBy(VehicleMaintenanceRecord, { expenseId: In(ids) }),
+      manager.findBy(VehicleTrip, { extrasExpenseId: In(ids) }),
+    ]);
+    const generated = new Set([
+      ...refuels.map((r) => r.expenseId),
+      ...records.map((r) => r.expenseId),
+      ...trips.map((t) => t.extrasExpenseId),
+    ]);
+    for (const expense of expenses) {
+      if (generated.has(expense.id)) expense.generatedByVehicle = true;
+    }
+  }
+
+  // spec-038: vecinos por (year, month), saltando meses sin presupuesto.
+  // Apoyado en UQ_budgets_month_year; dos consultas con LIMIT 1.
+  private async findNeighbors(
+    year: number,
+    month: number,
+  ): Promise<{
+    previousBudget: BudgetNeighbor | null;
+    nextBudget: BudgetNeighbor | null;
+  }> {
+    const pick = (b: Budget | null): BudgetNeighbor | null =>
+      b ? { id: b.id, name: b.name, month: b.month, year: b.year } : null;
+
+    const [previous, next] = await Promise.all([
+      this.budgetsRepository
+        .createQueryBuilder('b')
+        .where('b.year < :year OR (b.year = :year AND b.month < :month)', {
+          year,
+          month,
+        })
+        .orderBy('b.year', 'DESC')
+        .addOrderBy('b.month', 'DESC')
+        .limit(1)
+        .getOne(),
+      this.budgetsRepository
+        .createQueryBuilder('b')
+        .where('b.year > :year OR (b.year = :year AND b.month > :month)', {
+          year,
+          month,
+        })
+        .orderBy('b.year', 'ASC')
+        .addOrderBy('b.month', 'ASC')
+        .limit(1)
+        .getOne(),
+    ]);
+    return { previousBudget: pick(previous), nextBudget: pick(next) };
+  }
+
+  // spec-039, D3: un retiro de ahorros no es gasto del mes.
+  private isWithdrawal(expense: Expense): boolean {
+    return expense.savingsMovement === SavingsMovement.RETIRO;
+  }
+
+  private computeSavingsWithdrawals(expenses: Expense[]): SavingsWithdrawals {
+    const withdrawals = expenses.filter((e) => this.isWithdrawal(e));
+    return {
+      planned: withdrawals.reduce(
+        (sum, e) =>
+          sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
+        0,
+      ),
+      executed: withdrawals.reduce(
+        (sum, e) => sum + (e.amount != null ? Number(e.amount) : 0),
+        0,
+      ),
+      pending: withdrawals
+        .filter((e) => e.plannedAmount != null && e.amount == null)
+        .reduce((sum, e) => sum + Number(e.plannedAmount), 0),
+      count: withdrawals.length,
+    };
+  }
+
+  private sumPlanned(allExpenses: Expense[]): number {
+    const expenses = allExpenses.filter((e) => !this.isWithdrawal(e));
     return expenses.reduce(
       (sum, e) => sum + (e.plannedAmount != null ? Number(e.plannedAmount) : 0),
       0,
     );
   }
 
-  private sumExecuted(expenses: Expense[]): number {
+  private sumExecuted(allExpenses: Expense[]): number {
+    const expenses = allExpenses.filter((e) => !this.isWithdrawal(e));
     return expenses.reduce(
       (sum, e) => sum + (e.amount != null ? Number(e.amount) : 0),
       0,
@@ -185,6 +334,7 @@ export class BudgetsService {
     >();
 
     for (const expense of expenses) {
+      if (this.isWithdrawal(expense)) continue;
       const current = totals.get(expense.type) ?? { planned: 0, executed: 0 };
       if (expense.plannedAmount != null)
         current.planned += Number(expense.plannedAmount);
@@ -241,6 +391,16 @@ export class BudgetsService {
 
   async update(id: string, dto: UpdateBudgetDto): Promise<Budget> {
     const budget = await this.getBudgetOrThrow(id);
+    const month = dto.month ?? budget.month;
+    const year = dto.year ?? budget.year;
+    if (month !== budget.month || year !== budget.year) {
+      const occupant = await this.budgetsRepository.findOneBy({ month, year });
+      if (occupant) {
+        throw new ConflictException(
+          `Budget already exists for month ${month}/${year}`,
+        );
+      }
+    }
     Object.assign(budget, dto);
     return this.budgetsRepository.save(budget);
   }
@@ -298,10 +458,11 @@ export class BudgetsService {
 
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
-    const pendingPlannedTotal = expenses
+    const countable = expenses.filter((e) => !this.isWithdrawal(e));
+    const pendingPlannedTotal = countable
       .filter((e) => e.plannedAmount != null && e.amount == null)
       .reduce((sum, e) => sum + Number(e.plannedAmount), 0);
-    const unplannedTotal = expenses
+    const unplannedTotal = countable
       .filter((e) => e.plannedAmount == null && e.amount != null)
       .reduce((sum, e) => sum + Number(e.amount), 0);
 
@@ -316,7 +477,9 @@ export class BudgetsService {
       pendingPlannedTotal,
       unplannedTotal,
       byType: this.computeTypeBreakdown(expenses, totalIncome),
+      // spec-039, D11: los retiros pagados con tarjeta sí suman por tarjeta.
       cardTotals: this.computeCardTotals(expenses),
+      savingsWithdrawals: this.computeSavingsWithdrawals(expenses),
     };
   }
 
@@ -325,40 +488,40 @@ export class BudgetsService {
     dto: DuplicateBudgetDto,
   ): Promise<DuplicateBudgetResult> {
     const sourceBudget = await this.findOne(sourceId);
-
-    const existingBudget = await this.budgetsRepository.findOne({
-      where: { month: dto.month, year: dto.year },
-    });
-    if (existingBudget) {
-      throw new ConflictException(
-        `Budget already exists for month ${dto.month}/${dto.year}`,
+    // spec-040: como se copia dentro del destino existente, duplicar sobre el
+    // propio mes duplicaría todo el plan.
+    if (sourceBudget.month === dto.month && sourceBudget.year === dto.year) {
+      throw new BadRequestException(
+        'El mes destino debe ser distinto al del presupuesto de origen.',
       );
     }
 
-    const incomes = await this.incomesRepository
-      .createQueryBuilder('income')
-      .where('EXTRACT(month FROM income.date) = :month', {
-        month: sourceBudget.month,
-      })
-      .andWhere('EXTRACT(year FROM income.date) = :year', {
-        year: sourceBudget.year,
-      })
-      .getMany();
+    const { incomes } = sourceBudget;
 
     // spec-035, decisión 5: duplicar copia solo el plan. Se excluyen los
     // ítems de cuota de deuda (spec-026, decisión 9): ya están, o estarán,
     // materializados por la propia deuda en el mes destino.
+    // spec-039: tampoco se copian los movimientos de metas de ahorro.
     const plannedExpenses = (sourceBudget.expenses ?? []).filter(
-      (expense) => expense.plannedAmount != null && expense.debt == null,
+      (expense) =>
+        expense.plannedAmount != null &&
+        expense.debt == null &&
+        expense.savingsGoal == null,
     );
 
-    return this.dataSource.transaction(async (manager) => {
-      const destBudget = manager.create(Budget, {
-        name: dto.name ?? sourceBudget.name,
-        month: dto.month,
-        year: dto.year,
+    const result = await this.dataSource.transaction(async (manager) => {
+      // spec-040, decisión 6: si el mes destino ya tiene presupuesto se copia
+      // dentro de él, conservando su nombre y sus gastos. `ON CONFLICT` cubre
+      // el que se auto-crea a la vez.
+      const isNewBudget = await insertBudgetIfMissing(
+        manager,
+        dto.name ?? sourceBudget.name,
+        dto.month,
+        dto.year,
+      );
+      const savedBudget = await manager.findOneOrFail(Budget, {
+        where: { month: dto.month, year: dto.year },
       });
-      const savedBudget = await manager.save(destBudget);
 
       let copiedExpenses: Expense[] = [];
       if (plannedExpenses.length > 0) {
@@ -366,22 +529,33 @@ export class BudgetsService {
           manager.create(Expense, {
             description: expense.description,
             plannedAmount: expense.plannedAmount,
+            paymentDate: expense.paymentDate
+              ? this.shiftDate(
+                  expense.paymentDate,
+                  sourceBudget.month,
+                  sourceBudget.year,
+                  dto.month,
+                  dto.year,
+                )
+              : null,
             type: expense.type,
+            // spec-039: obligatorio por CHK_expenses_savings_movement.
+            savingsMovement: expense.savingsMovement,
             creditCard: expense.creditCard
               ? { id: expense.creditCard.id }
               : null,
+            vehicle: expense.vehicle ? { id: expense.vehicle.id } : null,
             amount: null,
             date: null,
             budget: savedBudget,
           }),
         );
-        copiedExpenses = (await manager.save(newExpenses)).map((e) =>
-          withExecutionStatus(e),
-        );
+        copiedExpenses = await manager.save(newExpenses);
       }
 
       let incomesCopied = 0;
-      if (incomes.length > 0) {
+      // Decisión 9: un presupuesto que ya existía conserva sus ingresos tal cual.
+      if (isNewBudget && incomes.length > 0) {
         const newIncomes = incomes.map((income) =>
           manager.create(Income, {
             description: income.description,
@@ -400,31 +574,15 @@ export class BudgetsService {
         incomesCopied = newIncomes.length;
       }
 
-      const totalIncome = incomes.reduce((sum, i) => sum + Number(i.amount), 0);
-      const plannedTotal = this.sumPlanned(copiedExpenses);
-      const byType = this.computeTypeBreakdown(copiedExpenses, totalIncome);
-
-      const budgetDetail: BudgetDetail = {
-        id: savedBudget.id,
-        name: savedBudget.name,
-        month: savedBudget.month,
-        year: savedBudget.year,
-        expenses: copiedExpenses,
-        createdAt: savedBudget.createdAt,
-        updatedAt: savedBudget.updatedAt,
-        totalIncome,
-        plannedTotal,
-        executedTotal: 0,
-        variance: plannedTotal,
-        byType,
-      };
-
       return {
-        budget: budgetDetail,
+        budgetId: savedBudget.id,
         plannedExpensesCopied: copiedExpenses.length,
         incomesCopied,
       };
     });
+
+    const { budgetId, ...counts } = result;
+    return { budget: await this.findOne(budgetId), ...counts };
   }
 
   private shiftDate(

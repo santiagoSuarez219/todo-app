@@ -8,11 +8,23 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Expense } from './entities/expense.entity';
 import { CreditCard } from './entities/credit-card.entity';
 import { Budget } from './entities/budget.entity';
+import { SavingsGoal } from './entities/savings-goal.entity';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
+import { VehicleTrip } from '../vehicles/entities/vehicle-trip.entity';
+import { VehicleRefuel } from '../vehicles/entities/vehicle-refuel.entity';
+import { VehicleMaintenanceRecord } from '../vehicles/entities/vehicle-maintenance-record.entity';
+import { ExpenseType } from '../common/enums/expense-type.enum';
+import { SavingsMovement } from '../common/enums/savings-movement.enum';
+import { SavingsGoalStatus } from '../common/enums/savings-goal-status.enum';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { ExpensesQueryDto } from './dto/expenses-query.dto';
 import { DuplicateExpenseDto } from './dto/duplicate-expense.dto';
 import { withExecutionStatus } from './expense-execution-status.util';
+import {
+  findOrCreateBudget,
+  findOrCreateBudgetForDate,
+} from './budget-calendar.util';
 
 @Injectable()
 export class ExpensesService {
@@ -27,8 +39,17 @@ export class ExpensesService {
 
   async create(dto: CreateExpenseDto): Promise<Expense> {
     this.assertConsistent(dto.plannedAmount, dto.amount, dto.date);
+    if (!dto.date && !dto.budgetId) {
+      throw new BadRequestException(
+        'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
+      );
+    }
 
     const expense = this.expensesRepository.create(dto);
+
+    const savings = await this.resolveSavingsFieldsForCreate(dto);
+    expense.savingsMovement = savings.savingsMovement;
+    expense.savingsGoal = savings.savingsGoal;
 
     if (dto.creditCardId) {
       const creditCard = await this.creditCardsRepository.findOneBy({
@@ -43,13 +64,21 @@ export class ExpensesService {
 
     if (dto.budgetId) {
       expense.budget = await this.getBudgetOrThrow(dto.budgetId);
-    } else if (dto.date) {
-      // spec-035, decisión 4: auto-vínculo si el mes de `date` ya tiene
-      // presupuesto. Nunca se auto-crea uno.
-      expense.budget = await this.findBudgetForDate(dto.date);
     }
 
-    return withExecutionStatus(await this.expensesRepository.save(expense));
+    this.assertNoVehicleOnContribution(expense.savingsMovement, dto.vehicleId);
+    expense.vehicle = dto.vehicleId
+      ? await this.getVehicleOrThrow(dto.vehicleId)
+      : null;
+
+    // spec-040: sin budgetId, el gasto va al presupuesto del mes de `date`,
+    // que se crea si no existe (en la misma transacción que el gasto).
+    return this.expensesRepository.manager.transaction(async (manager) => {
+      if (!dto.budgetId) {
+        expense.budget = await findOrCreateBudgetForDate(manager, dto.date!);
+      }
+      return withExecutionStatus(await manager.save(expense));
+    });
   }
 
   async findAll({
@@ -62,12 +91,18 @@ export class ExpensesService {
     planned,
     executed,
     search,
+    type,
+    savingsMovement,
+    savingsGoalId,
+    vehicleId,
   }: ExpensesQueryDto): Promise<Expense[]> {
     const qb = this.expensesRepository
       .createQueryBuilder('expense')
       .leftJoinAndSelect('expense.creditCard', 'creditCard')
       .leftJoinAndSelect('expense.budget', 'budget')
       .leftJoinAndSelect('expense.debt', 'debt')
+      .leftJoinAndSelect('expense.savingsGoal', 'savingsGoal')
+      .leftJoinAndSelect('expense.vehicle', 'vehicle')
       .orderBy('expense.date', 'DESC', 'NULLS LAST')
       .addOrderBy('expense.createdAt', 'DESC')
       .skip((page - 1) * limit)
@@ -81,13 +116,21 @@ export class ExpensesService {
     if (budgetId) qb.andWhere('expense.budgetId = :budgetId', { budgetId });
     if (planned) qb.andWhere('expense.amount IS NULL');
     if (executed) qb.andWhere('expense.amount IS NOT NULL');
+    if (type) qb.andWhere('expense.type = :type', { type });
+    if (savingsMovement)
+      qb.andWhere('expense.savingsMovement = :savingsMovement', {
+        savingsMovement,
+      });
+    if (savingsGoalId)
+      qb.andWhere('expense.savingsGoalId = :savingsGoalId', { savingsGoalId });
+    if (vehicleId) qb.andWhere('expense.vehicleId = :vehicleId', { vehicleId });
     if (search)
       qb.andWhere('expense.description ILIKE :search', {
         search: `%${search.trim()}%`,
       });
 
     const expenses = await qb.getMany();
-    return expenses.map((e) => withExecutionStatus(e));
+    return expenses.map((e) => this.slimRelations(withExecutionStatus(e)));
   }
 
   async findOne(id: string): Promise<Expense> {
@@ -96,10 +139,12 @@ export class ExpensesService {
       .leftJoinAndSelect('expense.creditCard', 'creditCard')
       .leftJoinAndSelect('expense.budget', 'budget')
       .leftJoinAndSelect('expense.debt', 'debt')
+      .leftJoinAndSelect('expense.savingsGoal', 'savingsGoal')
+      .leftJoinAndSelect('expense.vehicle', 'vehicle')
       .where('expense.id = :id', { id })
       .getOne();
     if (!expense) throw new NotFoundException(`Expense ${id} not found`);
-    return withExecutionStatus(expense);
+    return this.slimRelations(withExecutionStatus(expense));
   }
 
   async update(id: string, dto: UpdateExpenseDto): Promise<Expense> {
@@ -118,6 +163,10 @@ export class ExpensesService {
       resultingDate ?? undefined,
     );
 
+    const savings = await this.resolveSavingsFieldsForUpdate(expense, dto);
+    expense.savingsMovement = savings.savingsMovement;
+    expense.savingsGoal = savings.savingsGoal;
+
     if (dto.creditCardId !== undefined) {
       if (dto.creditCardId) {
         const creditCard = await this.creditCardsRepository.findOneBy({
@@ -133,20 +182,57 @@ export class ExpensesService {
       }
     }
 
-    if (dto.budgetId !== undefined) {
-      // budgetId explícito (incluido `null`) siempre gana — decisión 3.
-      expense.budget = dto.budgetId
-        ? await this.getBudgetOrThrow(dto.budgetId)
+    const currentVehicleId = expense.vehicle?.id ?? null;
+    const vehicleId =
+      dto.vehicleId !== undefined ? dto.vehicleId : currentVehicleId;
+    this.assertNoVehicleOnContribution(savings.savingsMovement, vehicleId);
+    if (vehicleId !== currentVehicleId) {
+      await this.assertNotGeneratedByVehicle(id);
+      expense.vehicle = vehicleId
+        ? await this.getVehicleOrThrow(vehicleId)
         : null;
-    } else if (dto.date !== undefined && !expense.budget) {
-      // Solo se reintenta el auto-vínculo si el gasto no tenía presupuesto:
-      // un budgetId ya asignado manda sobre la fecha (decisión 3).
-      expense.budget = dto.date ? await this.findBudgetForDate(dto.date) : null;
     }
 
-    const { budgetId: _budgetId, creditCardId: _creditCardId, ...rest } = dto;
-    Object.assign(expense, rest);
-    return withExecutionStatus(await this.expensesRepository.save(expense));
+    // spec-040 (T2, T3): un gasto nunca se queda sin presupuesto. Uno ya
+    // asignado manda sobre la fecha; solo se auto-vincula el que no tenía.
+    let linkDate: string | null = null;
+    if (dto.budgetId === null) {
+      throw new BadRequestException(
+        'Un gasto no puede quedar sin presupuesto: budgetId no admite null.',
+      );
+    } else if (dto.budgetId) {
+      expense.budget = await this.getBudgetOrThrow(dto.budgetId);
+    } else if (!expense.budget && dto.date !== undefined) {
+      if (!dto.date) {
+        throw new BadRequestException(
+          'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
+        );
+      }
+      linkDate = dto.date;
+    }
+
+    const {
+      budgetId: _budgetId,
+      creditCardId: _creditCardId,
+      savingsMovement: _savingsMovement,
+      savingsGoalId: _savingsGoalId,
+      vehicleId: _vehicleId,
+      ...rest
+    } = dto;
+    // spec-038: los campos redeclarados en el DTO (paymentDate) llegan como
+    // `undefined` explícito cuando no se envían; copiarlos los borraría.
+    Object.assign(
+      expense,
+      Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => v !== undefined),
+      ),
+    );
+    return this.expensesRepository.manager.transaction(async (manager) => {
+      if (linkDate) {
+        expense.budget = await findOrCreateBudgetForDate(manager, linkDate);
+      }
+      return withExecutionStatus(await manager.save(expense));
+    });
   }
 
   async remove(id: string): Promise<void> {
@@ -171,33 +257,42 @@ export class ExpensesService {
       );
     }
 
+    // spec-038: paymentDate se desplaza al mes destino (día recortado).
+    const destPaymentDate = sourceExpense.paymentDate
+      ? this.shiftDate(
+          sourceExpense.paymentDate,
+          Number(sourceExpense.paymentDate.split('-')[1]),
+          dto.month,
+          dto.year,
+        )
+      : null;
+
     const newExpense = this.expensesRepository.create({
       description: sourceExpense.description,
       plannedAmount: sourceExpense.plannedAmount,
+      paymentDate: destPaymentDate,
       amount: sourceExpense.amount,
       type: sourceExpense.type,
+      // spec-039: conserva el movimiento (lo exige CHK_expenses_savings_movement);
+      // la meta y installmentNumber NO se copian.
+      savingsMovement: sourceExpense.savingsMovement,
       date: destDate,
       creditCard: sourceExpense.creditCard
         ? { id: sourceExpense.creditCard.id }
         : null,
+      vehicle: sourceExpense.vehicle ? { id: sourceExpense.vehicle.id } : null,
     });
 
-    if (destDate) {
-      newExpense.budget = await this.findBudgetForDate(destDate);
-    } else {
-      // spec-035: el origen no tiene `date` (gasto solo planeado, sin
-      // ejecución) — no hay fecha de la que derivar el mes destino, pero
-      // `dto.month`/`dto.year` sí lo declaran explícitamente. Sin este
-      // fallback, la copia quedaba sin `budgetId` y sin `date`: invisible
-      // para `applyMonthScope()` en cualquier mes, huérfana de cualquier
-      // presupuesto (bug real, detectado en revisión de código).
-      newExpense.budget = await this.budgetsRepository.findOneBy({
-        month: dto.month,
-        year: dto.year,
-      });
-    }
-
-    const savedExpense = await this.expensesRepository.save(newExpense);
+    // spec-040: la copia siempre queda en un presupuesto (creado si falta);
+    // un origen solo planeado no tiene fecha y usa `dto.month`/`dto.year`.
+    const savedExpense = await this.expensesRepository.manager.transaction(
+      async (manager) => {
+        newExpense.budget = destDate
+          ? await findOrCreateBudgetForDate(manager, destDate)
+          : await findOrCreateBudget(manager, dto.year, dto.month);
+        return manager.save(newExpense);
+      },
+    );
     return this.findOne(savedExpense.id);
   }
 
@@ -225,9 +320,169 @@ export class ExpensesService {
     }
   }
 
-  private async findBudgetForDate(date: string): Promise<Budget | null> {
-    const [year, month] = date.split('-').map(Number);
-    return this.budgetsRepository.findOneBy({ month, year });
+  /**
+   * spec-039: valida y resuelve `savingsMovement` + meta al crear.
+   * Solo `type = ahorro` admite movimiento o meta; el movimiento por
+   * defecto es `aporte`; la meta debe existir y estar activa.
+   */
+  private async resolveSavingsFieldsForCreate(dto: CreateExpenseDto): Promise<{
+    savingsMovement: SavingsMovement | null;
+    savingsGoal: SavingsGoal | null;
+  }> {
+    if (dto.type !== ExpenseType.AHORRO) {
+      this.assertNoSavingsFields(dto.savingsMovement, dto.savingsGoalId);
+      return { savingsMovement: null, savingsGoal: null };
+    }
+    return {
+      savingsMovement: dto.savingsMovement ?? SavingsMovement.APORTE,
+      savingsGoal: dto.savingsGoalId
+        ? await this.getActiveGoalOrThrow(dto.savingsGoalId)
+        : null,
+    };
+  }
+
+  /**
+   * spec-039: resuelve los campos de ahorro al editar. Un aporte
+   * materializado (meta + installmentNumber) no puede cambiar `type`,
+   * `savingsMovement` ni `savingsGoalId` (T3); reenviar los mismos valores
+   * no falla. Si el tipo deja de ser `ahorro`, ambos campos se limpian.
+   */
+  private async resolveSavingsFieldsForUpdate(
+    expense: Expense,
+    dto: UpdateExpenseDto,
+  ): Promise<{
+    savingsMovement: SavingsMovement | null;
+    savingsGoal: SavingsGoal | null;
+  }> {
+    const resultingType = dto.type ?? expense.type;
+    const currentGoalId = expense.savingsGoal?.id ?? null;
+
+    const isMaterialized =
+      currentGoalId != null && expense.installmentNumber != null;
+    if (isMaterialized) {
+      const blocked =
+        (dto.type !== undefined && dto.type !== expense.type) ||
+        (dto.savingsMovement !== undefined &&
+          dto.savingsMovement !== expense.savingsMovement) ||
+        (dto.savingsGoalId !== undefined &&
+          dto.savingsGoalId !== currentGoalId) ||
+        (dto.budgetId !== undefined &&
+          dto.budgetId !== (expense.budget?.id ?? null));
+      if (blocked) {
+        throw new BadRequestException(
+          'Un aporte de meta no puede cambiar de tipo, de movimiento, de meta ni de presupuesto.',
+        );
+      }
+    }
+
+    if (resultingType !== ExpenseType.AHORRO) {
+      // `savingsGoalId: null` es un no-op válido; cualquier otro valor no.
+      this.assertNoSavingsFields(
+        dto.savingsMovement,
+        dto.savingsGoalId ?? undefined,
+      );
+      return { savingsMovement: null, savingsGoal: null };
+    }
+
+    const wasAhorro = expense.type === ExpenseType.AHORRO;
+    const savingsMovement =
+      dto.savingsMovement ??
+      (wasAhorro
+        ? (expense.savingsMovement ?? SavingsMovement.APORTE)
+        : SavingsMovement.APORTE);
+
+    let savingsGoal: SavingsGoal | null = wasAhorro
+      ? expense.savingsGoal
+      : null;
+    if (dto.savingsGoalId !== undefined) {
+      if (dto.savingsGoalId === null) {
+        savingsGoal = null;
+      } else if (dto.savingsGoalId !== currentGoalId) {
+        savingsGoal = await this.getActiveGoalOrThrow(dto.savingsGoalId);
+      }
+    }
+    return { savingsMovement, savingsGoal };
+  }
+
+  // spec-041: un aporte de ahorro no es un gasto del vehículo.
+  private assertNoVehicleOnContribution(
+    savingsMovement: SavingsMovement | null,
+    vehicleId: string | null | undefined,
+  ): void {
+    if (savingsMovement === SavingsMovement.APORTE && vehicleId) {
+      throw new BadRequestException(
+        'Un aporte de ahorro no puede asociarse a un vehículo.',
+      );
+    }
+  }
+
+  private async getVehicleOrThrow(vehicleId: string): Promise<Vehicle> {
+    const vehicle = await this.expensesRepository.manager.findOneBy(Vehicle, {
+      id: vehicleId,
+    });
+    if (!vehicle) throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    return { id: vehicle.id, name: vehicle.name } as Vehicle;
+  }
+
+  /**
+   * spec-041: el gasto de un tanqueo, mantenimiento o peaje no cambia de
+   * vehículo, o dejaría de contar en su resumen.
+   */
+  private async assertNotGeneratedByVehicle(expenseId: string): Promise<void> {
+    const { manager } = this.expensesRepository;
+    const generated = await Promise.all([
+      manager.existsBy(VehicleRefuel, { expenseId }),
+      manager.existsBy(VehicleMaintenanceRecord, { expenseId }),
+      manager.existsBy(VehicleTrip, { extrasExpenseId: expenseId }),
+    ]);
+    if (generated.some(Boolean)) {
+      throw new BadRequestException(
+        'Este gasto lo generó un registro del vehículo: no se puede cambiar su vehículo.',
+      );
+    }
+  }
+
+  private assertNoSavingsFields(
+    savingsMovement: SavingsMovement | undefined,
+    savingsGoalId: string | undefined,
+  ): void {
+    if (savingsMovement !== undefined || savingsGoalId !== undefined) {
+      throw new BadRequestException(
+        'savingsMovement y savingsGoalId solo aplican a gastos de tipo ahorro.',
+      );
+    }
+  }
+
+  private async getActiveGoalOrThrow(goalId: string): Promise<SavingsGoal> {
+    // El manager del repositorio evita sumar una dependencia al módulo de
+    // gastos: solo se consulta cuando llega un savingsGoalId.
+    const goal = await this.expensesRepository.manager.findOneBy(SavingsGoal, {
+      id: goalId,
+    });
+    if (!goal) throw new NotFoundException(`SavingsGoal ${goalId} not found`);
+    if (goal.status !== SavingsGoalStatus.ACTIVE) {
+      throw new BadRequestException(
+        `SavingsGoal ${goalId} is not active; only active goals accept movements`,
+      );
+    }
+    return { id: goal.id, name: goal.name } as SavingsGoal;
+  }
+
+  /** La respuesta expone solo `{ id, name }` de la meta y del vehículo. */
+  private slimRelations(expense: Expense): Expense {
+    if (expense.savingsGoal) {
+      expense.savingsGoal = {
+        id: expense.savingsGoal.id,
+        name: expense.savingsGoal.name,
+      } as SavingsGoal;
+    }
+    if (expense.vehicle) {
+      expense.vehicle = {
+        id: expense.vehicle.id,
+        name: expense.vehicle.name,
+      } as Vehicle;
+    }
+    return expense;
   }
 
   private async getBudgetOrThrow(budgetId: string): Promise<Budget> {

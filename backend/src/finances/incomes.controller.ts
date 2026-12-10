@@ -31,7 +31,10 @@ export class IncomesController {
   constructor(private readonly incomesService: IncomesService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a new income' })
+  @ApiOperation({
+    summary:
+      'Create a new income. Creates the budget of its month if missing (the income has no budgetId).',
+  })
   @ApiCreatedResponse({ type: Income })
   create(@Body() dto: CreateIncomeDto): Promise<Income> {
     return this.incomesService.create(dto);
@@ -53,7 +56,10 @@ export class IncomesController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update an income' })
+  @ApiOperation({
+    summary:
+      'Update an income. Moving its date creates the budget of the new month if missing.',
+  })
   @ApiOkResponse({ type: Income })
   @ApiNotFoundResponse()
   update(

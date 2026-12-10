@@ -12,21 +12,7 @@ import { CreateDebtDto } from './dto/create-debt.dto';
 import { UpdateDebtDto } from './dto/update-debt.dto';
 import { DebtStatus } from '../common/enums/debt-status.enum';
 import { ExpenseType } from '../common/enums/expense-type.enum';
-
-const MONTH_NAMES_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-];
+import { autoBudgetName, findOrCreateBudget } from './budget-calendar.util';
 
 const CALENDAR_FIELDS = [
   'installmentValue',
@@ -249,7 +235,7 @@ export class DebtsService {
       );
 
       for (const entry of schedule) {
-        const budget = await this.findOrCreateBudget(
+        const budget = await findOrCreateBudget(
           manager,
           entry.year,
           entry.month,
@@ -310,7 +296,7 @@ export class DebtsService {
           isFutureMonth(entry.year, entry.month),
         );
         for (const entry of futureEntries) {
-          const budget = await this.findOrCreateBudget(
+          const budget = await findOrCreateBudget(
             manager,
             entry.year,
             entry.month,
@@ -382,7 +368,7 @@ export class DebtsService {
   /**
    * Pago total anticipado: borra las cuotas de meses estrictamente futuros,
    * registra el saldo restante como gasto ejecutado del mes en curso
-   * (pasando por el mismo auto-vínculo que ExpensesService.create()) y
+   * (en el presupuesto de ese mes, creándolo si falta) y
    * marca la deuda como `pagada`. Ver spec-026, decisión 2 y Fase 3.
    */
   async payOff(id: string): Promise<PayOffResult> {
@@ -420,12 +406,13 @@ export class DebtsService {
 
         const today = this.todayDateOnly();
         const [todayYear, todayMonth] = today.split('-').map(Number);
-        // Auto-vínculo (spec-035, decisión 4): mismo criterio que
-        // ExpensesService.create() — si el mes en curso ya tiene
-        // presupuesto, el pago se le asigna; si no, queda suelto.
-        const budgetForToday = await manager.findOne(Budget, {
-          where: { month: todayMonth, year: todayYear },
-        });
+        // spec-040: mismo criterio que ExpensesService.create() — el pago va
+        // al presupuesto del mes en curso, que se crea si no existe.
+        const budgetForToday = await findOrCreateBudget(
+          manager,
+          todayYear,
+          todayMonth,
+        );
 
         const expense = manager.create(Expense, {
           description: `Pago total: ${debt.description}`,
@@ -433,7 +420,7 @@ export class DebtsService {
           amount: remainingValue,
           date: today,
           type: ExpenseType.PAGO_DEUDA,
-          budget: budgetForToday ?? null,
+          budget: budgetForToday,
         });
         const savedExpense = await manager.save(expense);
 
@@ -505,7 +492,7 @@ export class DebtsService {
           (await (async () => {
             budgetsCreated++;
             const created = manager.create(Budget, {
-              name: this.autoBudgetName(entry.month, entry.year),
+              name: autoBudgetName(entry.month, entry.year),
               month: entry.month,
               year: entry.year,
             });
@@ -536,21 +523,6 @@ export class DebtsService {
 
   // ─── Helpers privados ────────────────────────────────────────────────────
 
-  private async findOrCreateBudget(
-    manager: EntityManager,
-    year: number,
-    month: number,
-  ): Promise<Budget> {
-    const existing = await manager.findOne(Budget, { where: { month, year } });
-    if (existing) return existing;
-    const created = manager.create(Budget, {
-      name: this.autoBudgetName(month, year),
-      month,
-      year,
-    });
-    return manager.save(created);
-  }
-
   private async findDebtExpenses(
     manager: EntityManager,
     debtId: string,
@@ -560,10 +532,6 @@ export class DebtsService {
       .innerJoinAndSelect('expense.budget', 'budget')
       .where('expense."debtId" = :debtId', { debtId })
       .getMany();
-  }
-
-  private autoBudgetName(month: number, year: number): string {
-    return `Presupuesto ${MONTH_NAMES_ES[month - 1]} ${year}`;
   }
 
   private installmentDescription(

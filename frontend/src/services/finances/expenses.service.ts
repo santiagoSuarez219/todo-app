@@ -1,5 +1,13 @@
 import apiClient from '../../lib/api-client';
-import type { Expense, CreateExpenseDto, UpdateExpenseDto, DuplicateExpenseDto, PaginationParams } from '../../types';
+import type {
+  Expense,
+  CreateExpenseDto,
+  UpdateExpenseDto,
+  DuplicateExpenseDto,
+  PaginationParams,
+  ExpenseType,
+  SavingsMovement,
+} from '../../types';
 
 export interface GetExpensesFilters {
   year?: number;
@@ -11,14 +19,23 @@ export interface GetExpensesFilters {
   planned?: boolean;
   /** spec-035: solo ejecutados (amount IS NOT NULL). */
   executed?: boolean;
+  /** spec-039 */
+  type?: ExpenseType;
+  savingsMovement?: SavingsMovement;
+  savingsGoalId?: string;
 }
+
+export type ExpensesExtraFilters = Pick<
+  GetExpensesFilters,
+  'budgetId' | 'planned' | 'executed' | 'type' | 'savingsMovement' | 'savingsGoalId'
+>;
 
 export async function getExpenses(
   params?: PaginationParams,
   year?: number,
   month?: number,
   search?: string,
-  filters?: Pick<GetExpensesFilters, 'budgetId' | 'planned' | 'executed'>,
+  filters?: ExpensesExtraFilters,
 ): Promise<Expense[]> {
   const { data } = await apiClient.get<{ data: Expense[] }>('/finances/expenses', {
     params: {
@@ -29,6 +46,9 @@ export async function getExpenses(
       ...(filters?.budgetId ? { budgetId: filters.budgetId } : {}),
       ...(filters?.planned ? { planned: true } : {}),
       ...(filters?.executed ? { executed: true } : {}),
+      ...(filters?.type ? { type: filters.type } : {}),
+      ...(filters?.savingsMovement ? { savingsMovement: filters.savingsMovement } : {}),
+      ...(filters?.savingsGoalId ? { savingsGoalId: filters.savingsGoalId } : {}),
     },
   });
   return data.data;

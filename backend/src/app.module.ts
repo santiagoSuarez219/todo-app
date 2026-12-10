@@ -11,6 +11,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { ActivitiesModule } from './activities/activities.module';
 import { McpModule } from './mcp/mcp.module';
 import { FinancesModule } from './finances/finances.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthGuard } from './common/guards/auth.guard';
 
@@ -73,6 +74,7 @@ import { AuthGuard } from './common/guards/auth.guard';
     ActivitiesModule,
     McpModule,
     FinancesModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [
