@@ -282,6 +282,11 @@ Despliegue, paso 2).
 > Registrar aquí cada aserción de pruebas existentes ajustada (decisión 7) y
 > cualquier desviación aprobada.
 
+- **Ensayo de migraciones (2026-12-10)** en una rama desechable de Neon copia de producción (ya
+  eliminada): pendientes 003–006 aplicadas sin errores; 12 presupuestos, 411 gastos, 0 huérfanos y
+  totales sin cambio; 0 filas en `cdts`. Con filas ficticias, la 005 vinculó un gasto con fecha y
+  otro sin fecha y creó el presupuesto del mes de un ingreso. Producción aún no tiene las
+  migraciones de spec-039.
 - `e2e-035` AC-2 ("solo planeado"): ahora crea un presupuesto y envía `budgetId` (regla 5).
 - `e2e-035` AC-3: el caso "deja budgetId null" pasa a "crea el presupuesto del mes".
 - `e2e-035` AC-7: los orígenes plan-only llevan `budgetId`; el destino sin presupuesto ahora lo crea.
