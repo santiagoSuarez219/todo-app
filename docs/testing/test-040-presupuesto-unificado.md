@@ -257,7 +257,7 @@
 **Herramienta probada:** `create_expense` y `list_budgets` en `todo-api`
 **Precondición:** No existe presupuesto 2027-03 (verificar con `list_budgets`).
 **Input de prueba:** `create_expense` con `description: "[TEST-040] MCP gasto"`, `type: "basico"`, `amount: 50000`, `date: "2027-03-10"`, sin `budgetId`
-**Output esperado:** El gasto devuelto trae `budgetId` no nulo. `list_budgets` incluye un presupuesto 03/2027 llamado "Presupuesto Marzo 2027" y su `id` es ese `budgetId`.
+**Output esperado:** El gasto devuelto trae `budget` no nulo. `list_budgets` incluye un presupuesto 03/2027 llamado "Presupuesto Marzo 2027" y su `id` es `budget.id`.
 **Estado:** ⬜ Pendiente
 **Hallazgos:** {{observaciones}}
 
@@ -265,7 +265,7 @@
 **Herramienta probada:** `create_expense` y `list_budgets` en `todo-api`
 **Precondición:** TC-MCP-040-003 ejecutado (presupuesto 2027-03 auto-creado).
 **Input de prueba:** `create_expense` con `date: "2027-03-20"`, `amount: 20000`, sin `budgetId`
-**Output esperado:** Mismo `budgetId` que el gasto anterior; `list_budgets` sigue con un solo presupuesto de 03/2027.
+**Output esperado:** Mismo `budget.id` que el gasto anterior; `list_budgets` sigue con un solo presupuesto de 03/2027.
 **Estado:** ⬜ Pendiente
 **Hallazgos:** {{observaciones}}
 
@@ -289,7 +289,7 @@
 **Herramienta probada:** `duplicate_expense` y `list_budgets` en `todo-api`
 **Precondición:** Un gasto `[TEST-040]` en 2027-03; no existe presupuesto 2027-06.
 **Input de prueba:** `duplicate_expense` con `expenseId` del gasto, `month: 6`, `year: 2027`
-**Output esperado:** La copia trae `budgetId` no nulo; `list_budgets` incluye "Presupuesto Junio 2027" y es el de la copia.
+**Output esperado:** La copia trae `budget` no nulo; `list_budgets` incluye "Presupuesto Junio 2027" y es el de la copia.
 **Estado:** ⬜ Pendiente
 **Hallazgos:** {{observaciones}}
 

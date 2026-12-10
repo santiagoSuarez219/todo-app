@@ -687,7 +687,7 @@ describe('spec-035 — Unificación de presupuesto y gastos (e2e)', () => {
 
       // spec-040: un gasto sin fecha necesita budgetId.
       const sourceBudget = await createBudget({
-        month: 6,
+        month: 11,
         year: currentYear + 30,
       });
       const source = await createExpense({

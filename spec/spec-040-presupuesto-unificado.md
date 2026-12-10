@@ -196,7 +196,7 @@ presupuesto, que se crea solo si hace falta.
 | `list_budgets` / `get_monthly_expense_summary` | Descripción: pueden aparecer presupuestos auto-creados; `budgetId: null` solo en meses sin movimientos |
 
 - **No se expone nada nuevo** (p. ej. un flag `budgetCreated`): el gasto
-  devuelto ya trae `budgetId`, y el MCP proyecta sobre los servicios sin
+  devuelto ya trae `budget`, y el MCP proyecta sobre los servicios sin
   lógica propia (criterio spec-039).
 - **System prompts afectados:**
   - `docs/mcps/finanzas-personales.system-prompt.md`: quitar CDTs (L3, L9,
@@ -235,7 +235,7 @@ presupuesto, que se crea solo si hace falta.
 
 ### Fase 3 — Migración de datos
 - [x] `1787100000005-LinkExpensesAndIncomesToBudgets` con conteos antes/después y `down()` justificado
-- [ ] Verificación local: 0 gastos sin `budgetId`; todo mes con ingresos tiene presupuesto; totales de gastos e ingresos sin cambio
+- [x] Verificación (en rama de Neon, no había Postgres local): 0 gastos sin `budgetId`; todo mes con ingresos tiene presupuesto; totales de gastos e ingresos sin cambio
 
 ### Fase 4 — Eliminación de CDTs (backend)
 - [x] `1787100000006-DropCdts` (`down()` recrea la tabla vacía)
@@ -258,7 +258,7 @@ presupuesto, que se crea solo si hace falta.
 - [x] Actualizar descripciones de las tools de la tabla de "Evaluación MCP"; `.refine()` en `create_expense`
 - [x] Actualizar `docs/mcps/README.md`
 - [x] Actualizar `docs/mcps/finanzas-personales.system-prompt.md` y `finanzas-personales.capacidades.md`
-- [ ] Verificar por JSON-RPC (`tools/list` sin `*_cdt*` + casos TC-MCP-040), respetando el rate limit de 10 req/min
+- [x] Verificar por JSON-RPC (`tools/list` sin `*_cdt*` + casos TC-MCP-040), respetando el rate limit de 10 req/min
 
 ### Fase 7 — Documentación técnica
 - [x] `CLAUDE.md` raíz: contexto, rutas y entidades sin CDTs
@@ -287,6 +287,14 @@ Despliegue, paso 2).
   totales sin cambio; 0 filas en `cdts`. Con filas ficticias, la 005 vinculó un gasto con fecha y
   otro sin fecha y creó el presupuesto del mes de un ingreso. Producción aún no tiene las
   migraciones de spec-039.
+- **e2e y MCP (2026-12-10)** en una rama desechable de Neon (ya eliminada), con las pruebas copiadas
+  sin las líneas `DB_*`: e2e-023, 026, 035, 037, 038, 039 y 040 en verde (206 pruebas, 3 `todo`). En
+  la suite completa solo fallan además `app.e2e-spec` y `auth.e2e-spec` TC-014 (previos, en backlog).
+  Los 12 casos TC-MCP-040 pasan por JSON-RPC (meses de 2037); la ronda manual sigue pendiente.
+- `e2e-040`: lee el vínculo como `budget.id` (la API no devuelve `budgetId`, tampoco la MCP) y usa
+  meses de 2032 que no choquen con las cuotas de la meta de AC-9.
+- `e2e-035` AC-7: un origen pasa del mes 6 al 11 (junio ya lo auto-crea el caso anterior).
+- `e2e-039`: la limpieza borra los presupuestos auto-creados (rompían el AC-3 de `e2e-038`).
 - `e2e-035` AC-2 ("solo planeado"): ahora crea un presupuesto y envía `budgetId` (regla 5).
 - `e2e-035` AC-3: el caso "deja budgetId null" pasa a "crea el presupuesto del mes".
 - `e2e-035` AC-7: los orígenes plan-only llevan `budgetId`; el destino sin presupuesto ahora lo crea.

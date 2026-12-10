@@ -238,12 +238,12 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         date: dateIn(2031, 3, 15),
       });
       expect(res.status).toBe(201);
-      expect(res.body.data.budgetId).toBeTruthy();
+      expect(res.body.data.budget?.id).toBeTruthy();
 
       const budgets = await budgetsOfMonth(2031, 3);
       expect(budgets).toHaveLength(1);
       expect(budgets[0].name).toBe('Presupuesto Marzo 2031');
-      expect(res.body.data.budgetId).toBe(budgets[0].id);
+      expect(res.body.data.budget?.id).toBe(budgets[0].id);
     });
 
     it('el día 1 del mes cae en ese mes (sin desfase por zona horaria)', async () => {
@@ -254,7 +254,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       expect(res.status).toBe(201);
       const budgets = await budgetsOfMonth(2031, 3);
       expect(budgets).toHaveLength(1);
-      expect(res.body.data.budgetId).toBe(budgets[0].id);
+      expect(res.body.data.budget?.id).toBe(budgets[0].id);
       // No debió crearse el presupuesto de febrero.
       expect(await budgetsOfMonth(2031, 2)).toHaveLength(0);
     });
@@ -266,7 +266,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         budgetId: budget.id,
       });
       expect(res.status).toBe(201);
-      expect(res.body.data.budgetId).toBe(budget.id);
+      expect(res.body.data.budget?.id).toBe(budget.id);
       expect(await budgetsOfMonth(2031, 3)).toHaveLength(1);
     });
   });
@@ -281,7 +281,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         date: dateIn(2031, 4, 10),
       });
       expect(res.status).toBe(201);
-      expect(res.body.data.budgetId).toBe(existing.id);
+      expect(res.body.data.budget?.id).toBe(existing.id);
 
       const budgets = await budgetsOfMonth(2031, 4);
       expect(budgets).toHaveLength(1);
@@ -310,7 +310,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       }
       const budgets = await budgetsOfMonth(2031, 5);
       expect(budgets).toHaveLength(1);
-      const ids = new Set(results.map((r) => r.body.data.budgetId));
+      const ids = new Set(results.map((r) => r.body.data.budget?.id));
       expect(ids.size).toBe(1);
       expect([...ids][0]).toBe(budgets[0].id);
     });
@@ -346,12 +346,12 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         date: dateIn(2031, 7, 20),
       });
       expect(res.status).toBe(200);
-      expect(res.body.data.budgetId).toBeTruthy();
+      expect(res.body.data.budget?.id).toBeTruthy();
 
       const budgets = await budgetsOfMonth(2031, 7);
       expect(budgets).toHaveLength(1);
       expect(budgets[0].name).toBe('Presupuesto Julio 2031');
-      expect(res.body.data.budgetId).toBe(budgets[0].id);
+      expect(res.body.data.budget?.id).toBe(budgets[0].id);
     });
 
     it('si el gasto ya tenía presupuesto, cambiar la date no lo mueve (T3)', async () => {
@@ -367,7 +367,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         { amount: 15000, date: dateIn(2031, 9, 3) },
       );
       expect(res.status).toBe(200);
-      expect(res.body.data.budgetId).toBe(original.id);
+      expect(res.body.data.budget?.id).toBe(original.id);
       // Tampoco se creó el presupuesto de septiembre por esta fecha.
       expect(await budgetsOfMonth(2031, 9)).toHaveLength(0);
     });
@@ -386,7 +386,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       const after = await get(
         `/api/v1/finances/expenses/${created.body.data.id}`,
       ).expect(200);
-      expect(after.body.data.budgetId).toBe(created.body.data.budgetId);
+      expect(after.body.data.budget?.id).toBe(created.body.data.budget?.id);
     });
 
     it('PATCH budgetId: null en un gasto sin date (solo plan) -> 400', async () => {
@@ -418,7 +418,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         budgetId: budget.id,
       });
       expect(res.status).toBe(201);
-      expect(res.body.data.budgetId).toBe(budget.id);
+      expect(res.body.data.budget?.id).toBe(budget.id);
     });
   });
 
@@ -442,7 +442,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       const budgets = await budgetsOfMonth(2030, 2);
       expect(budgets).toHaveLength(1);
       expect(budgets[0].name).toBe('Presupuesto Febrero 2030');
-      expect(dup.body.data.budgetId).toBe(budgets[0].id);
+      expect(dup.body.data.budget?.id).toBe(budgets[0].id);
     });
 
     it('origen solo plan (sin fecha) -> copia vinculada al presupuesto destino creado', async () => {
@@ -464,7 +464,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
 
       const budgets = await budgetsOfMonth(2030, 3);
       expect(budgets).toHaveLength(1);
-      expect(dup.body.data.budgetId).toBe(budgets[0].id);
+      expect(dup.body.data.budget?.id).toBe(budgets[0].id);
     });
   });
 
@@ -495,7 +495,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       const expense = await get(
         `/api/v1/finances/expenses/${res.body.data.expenseId}`,
       ).expect(200);
-      expect(expense.body.data.budgetId).toBe(budgets[0].id);
+      expect(expense.body.data.budget?.id).toBe(budgets[0].id);
     });
 
     it('pay-off de una deuda registra el pago en el presupuesto del mes en curso (lo crea si falta)', async () => {
@@ -527,7 +527,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
       const expense = await get(
         `/api/v1/finances/expenses/${res.body.data.expenseId}`,
       ).expect(200);
-      expect(expense.body.data.budgetId).toBe(budgets[0].id);
+      expect(expense.body.data.budget?.id).toBe(budgets[0].id);
     });
   });
 
@@ -563,18 +563,18 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
         date: dateIn(2031, 12, 25),
       });
       expect(created.status).toBe(201);
-      expect(await budgetsOfMonth(2032, 1)).toHaveLength(0);
+      expect(await budgetsOfMonth(2032, 4)).toHaveLength(0);
 
       const res = await patch(
         `/api/v1/finances/incomes/${created.body.data.id}`,
-        { date: dateIn(2032, 1, 8) },
+        { date: dateIn(2032, 4, 8) },
       );
       expect(res.status).toBe(200);
       expect(res.body.data).not.toHaveProperty('budgetId');
 
-      const budgets = await budgetsOfMonth(2032, 1);
+      const budgets = await budgetsOfMonth(2032, 4);
       expect(budgets).toHaveLength(1);
-      expect(budgets[0].name).toBe('Presupuesto Enero 2032');
+      expect(budgets[0].name).toBe('Presupuesto Abril 2032');
     });
   });
 
@@ -712,17 +712,17 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
 
   describe('AC-14 / decisión 9: ingresos al duplicar', () => {
     it('no los copia a un presupuesto que ya existía, sí a uno nuevo', async () => {
-      const source = await createBudget(2032, 1, '[E2E-040] Con ingreso');
+      const source = await createBudget(2032, 7, '[E2E-040] Con ingreso');
       await createIncome({
         description: '[E2E-040] Ingreso origen',
         amount: 100000,
-        date: dateIn(2032, 1, 5),
+        date: dateIn(2032, 7, 5),
       });
-      const dest = await createBudget(2032, 2, '[E2E-040] Existente');
+      const dest = await createBudget(2032, 8, '[E2E-040] Existente');
 
       const existing = await post(
         `/api/v1/finances/budgets/${source.id}/duplicate`,
-        { month: 2, year: 2032 },
+        { month: 8, year: 2032 },
       );
       expect(existing.status).toBe(201);
       expect(existing.body.data.incomesCopied).toBe(0);
@@ -730,7 +730,7 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
 
       const fresh = await post(
         `/api/v1/finances/budgets/${source.id}/duplicate`,
-        { month: 3, year: 2032 },
+        { month: 10, year: 2032 },
       );
       expect(fresh.status).toBe(201);
       expect(fresh.body.data.incomesCopied).toBe(1);
