@@ -267,6 +267,7 @@ API REST propia (NestJS), sin dependencias de APIs externas de terceros.
 | GET/POST/PATCH/DELETE | `/activities` | CRUD de actividades, subtareas y plantillas recurrentes |
 | GET/POST/PATCH/DELETE | `/expenses`, `/incomes`, `/purchases`, `/accounts`, `/credit-cards`, `/budgets`, `/debts` | CRUD estándar por recurso financiero |
 | GET/PATCH/POST/DELETE | `/finances/savings/{summary,fund,goals}` | Ahorros: saldos, fondo general y metas de compra (spec-039) |
+| GET/POST/PATCH/PUT/DELETE | `/vehicles`, `/fuel-prices` | Vehículos, trayectos, tanqueos, mantenimientos y precios de combustible (spec-041) |
 
 > Detalle completo de rutas, entidades, lógica de negocio y tools MCP: ver
 > `backend/CLAUDE.md`.
@@ -285,6 +286,7 @@ src/
 ├── activities/      # Actividades, subtareas y recurrencia (controller, service, entity, DTOs, cron)
 ├── projects/        # Módulo de proyectos (controller, service, entity, DTOs)
 ├── finances/        # Gastos, ingresos, compras, cuentas, tarjetas, presupuestos, deudas
+├── vehicles/        # Vehículos, trayectos, calculadora de costo, tanqueos (spec-041)
 ├── mcp/             # Servidor MCP (tools para integración con IA)
 ├── auth/            # Login JWT del usuario único (spec-021)
 ├── common/          # Interceptors, filtros, pipes y enums globales
@@ -330,6 +332,9 @@ src/
 **Finanzas** (módulo `finances/`) — detalle completo en `backend/CLAUDE.md`:
 `Expense`, `Income`, `Purchase`, `Account`, `CreditCard`,
 `Budget`/`BudgetItem`, `Debt`, `SavingsGoal`/`SavingsFund` (spec-039; los gastos `ahorro` son aporte o retiro).
+
+**Vehículos** (módulo `vehicles/`, spec-041): `Vehicle`, `FuelPrice`, catálogo de
+mantenimiento, trayectos (estimados), tanqueos y mantenimientos (gasto real).
 
 ---
 

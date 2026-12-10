@@ -411,3 +411,14 @@
 - **Los e2e de specs anteriores (035, 037, 038) no borran los presupuestos que
   ahora se auto-crean**: dejan residuo en la base de pruebas y `e2e-038` AC-3
   depende de que nadie deje presupuestos de años posteriores a los suyos.
+
+## spec-041 — Vehículos, trayectos y costos
+
+- Alertas de "próximo mantenimiento" (último odómetro + intervalo).
+- Tabla de historial de precios de combustible.
+- Vehículos eléctricos (kWh).
+- Importar trayectos desde GPS / Google Maps.
+- Bloqueo bidireccional entre `Expense` y su registro de vehículo (hoy editar
+  el gasto desde el presupuesto no actualiza el registro).
+- `vehicleId` en metas de ahorro.
+- Entrada de Vehículos en el Tabbar móvil.

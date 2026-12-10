@@ -167,13 +167,17 @@ endpoints estándar de `/expenses`. Detalle completo: ver `backend/CLAUDE.md`.
 src/
 ├── components/          # Componentes reutilizables (sin lógica de negocio)
 │   ├── layout/           # MainLayout, Sidebar, Tabbar
-│   └── finances/         # Cards y forms de cada recurso financiero
+│   ├── finances/         # Cards y forms de cada recurso financiero
+│   └── vehicles/         # Cards, forms y calculadora de vehículos
 ├── pages/                # Vistas por ruta
-│   └── finances/         # Dashboard y vistas por recurso financiero
+│   ├── finances/         # Dashboard y vistas por recurso financiero
+│   └── vehicles/         # Lista y detalle (pestañas en detail/)
 ├── hooks/                # Custom hooks (React Query)
-│   └── finances/         # Un hook por recurso financiero
+│   ├── finances/         # Un hook por recurso financiero
+│   └── vehicles/         # Vehículos, precios y sub-recursos
 ├── services/             # Llamadas HTTP puras (sin React)
-│   └── finances/         # Un servicio por recurso financiero
+│   ├── finances/         # Un servicio por recurso financiero
+│   └── vehicles/         # Vehículos, precios y sub-recursos
 ├── lib/                  # api-client.ts (Axios) y query-client.ts
 └── types/index.ts        # Enums, interfaces y DTOs — única fuente de verdad
 ```
@@ -219,6 +223,9 @@ Pages
 | `/finances/debts` | `DebtsView` | Deudas |
 | `/finances/savings` | `SavingsView` | Ahorros (spec-039) — saldo total / fondo general / apartado en metas / proyectado, editor del saldo inicial, metas activas (completadas y canceladas colapsables) y movimientos del fondo del mes |
 | `/finances/savings/goals/:id` | `SavingsGoalDetailView` | Detalle de meta (spec-039) — progreso, calendario de aportes, otros movimientos y acciones Editar / Registrar compra / Cancelar / Eliminar |
+
+| `/vehicles` | `VehiclesView` | Vehículos (spec-041) — tarjetas con resumen del mes, archivados y precios de combustible. Fuera de `FinancesLayout` (usable en móvil) |
+| `/vehicles/:id` | `VehicleDetailView` | Detalle (spec-041) — pestañas Resumen (calculadora y estimado vs real), Trayectos, Tanqueos, Mantenimiento y Configuración, con navegación por mes |
 
 Todas las rutas están dentro de `<MainLayout>` (sidebar + navbar). Las rutas
 `/finances/*` están envueltas además en un layout que oculta la sección en
@@ -356,6 +363,19 @@ Desde spec-039 `Expense` suma `savingsMovement` y `savingsGoal: {id,name}|null`;
   filtros `type`, `savingsMovement` y `savingsGoalId`.
 - `lib/savings.ts`: meses, formato COP (hasta 2 decimales), etiquetas/colores de
   estado de meta y `isMaterializedContribution`.
+
+### Vehículos (spec-041)
+- `components/vehicles/`: `VehicleCard`, `VehicleForm`, `FuelPricesPanel`,
+  `TripForm`, `TripCostCalculator` (`useQuery` + debounce, no persiste),
+  `RefuelForm`, `MaintenanceItemForm`, `MaintenanceRecordForm`,
+  `VehicleMonthlySummaryCard`, `VehicleSelect` y `VehicleChip` (gastos),
+  `formParts`.
+- Los formularios validan números como texto (`numberText` en
+  `lib/vehicles.ts`) y en edición envían solo lo cambiado; solo envían `null`
+  en los campos que el backend permite limpiar.
+- Todas las queries cuelgan de `['vehicles']` (precios en `['fuel-prices']`).
+  Trayectos, tanqueos y mantenimientos invalidan `budgets` y `expenses`; las
+  mutations de gastos, presupuestos y deudas invalidan `vehicles`.
 
 ---
 

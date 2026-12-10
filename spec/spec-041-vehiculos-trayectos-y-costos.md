@@ -1,4 +1,4 @@
-# spec-041 — [NOT STARTED] Vehículos: trayectos, calculadora de costo y precios variables
+# spec-041 — [IN PROGRESS] Vehículos: trayectos, calculadora de costo y precios variables
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
@@ -391,61 +391,61 @@ Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle`
 ## Fases de implementación
 
 ### Fase 0 — Paquete de aceptación (junto con el spec, en rojo)
-- [ ] Este spec en `[NOT STARTED]`.
-- [ ] `backend/src/vehicles/trip-cost.util.spec.ts` — fórmula y casos borde.
-- [ ] `backend/src/vehicles/refuel-efficiency.util.spec.ts` — tramos, parciales, primer lleno, km ≤ 0.
-- [ ] `backend/test/e2e-041-vehiculos-trayectos-y-costos.e2e-spec.ts` — un caso por AC de backend; el cleanup borra los presupuestos auto-creados.
-- [ ] `docs/testing/test-041-vehiculos-trayectos-y-costos.md` — `TC-041-NNN` y `TC-MCP-041-NNN`.
+- [x] Este spec en `[NOT STARTED]`.
+- [x] `backend/src/vehicles/trip-cost.util.spec.ts` — fórmula y casos borde.
+- [x] `backend/src/vehicles/refuel-efficiency.util.spec.ts` — tramos, parciales, primer lleno, km ≤ 0.
+- [x] `backend/test/e2e-041-vehiculos-trayectos-y-costos.e2e-spec.ts` — un caso por AC de backend; el cleanup borra los presupuestos auto-creados.
+- [x] `docs/testing/test-041-vehiculos-trayectos-y-costos.md` — `TC-041-NNN` y `TC-MCP-041-NNN`.
 
 ### Fase 1 — Backend: esquema
-- [ ] `src/common/enums/fuel-type.enum.ts`.
-- [ ] Entidades en `src/vehicles/entities/` (6).
-- [ ] `Expense.vehicle` / `vehicleId` + índice.
-- [ ] Migración `src/migrations/<timestamp>-AddVehicles.ts`; verificar sin diff con `migration:generate`; probar `up`/`down`/`up` en local.
+- [x] `src/common/enums/fuel-type.enum.ts`.
+- [x] Entidades en `src/vehicles/entities/` (6).
+- [x] `Expense.vehicle` / `vehicleId` + índice.
+- [ ] Migración `src/migrations/<timestamp>-AddVehicles.ts`; verificar sin diff con `migration:generate`; probar `up`/`down`/`up` en local. _Escrita; sin ejecutar: no había Postgres disponible._
 
 ### Fase 2 — Backend: cálculo, vehículos, precios y catálogo
-- [ ] `trip-cost.util.ts` y `refuel-efficiency.util.ts` (unit tests en verde).
-- [ ] DTOs de vehículo, estimación, precio, catálogo y consulta de resumen; validación `Vf > Vc`.
-- [ ] `vehicles.service.ts`, `fuel-prices.service.ts`, `vehicle-maintenance.service.ts` (catálogo).
-- [ ] `vehicles.controller.ts`, `fuel-prices.controller.ts`, `vehicles.module.ts`; registrar en `app.module.ts`.
+- [x] `trip-cost.util.ts` y `refuel-efficiency.util.ts` (unit tests en verde).
+- [x] DTOs de vehículo, estimación, precio, catálogo y consulta de resumen; validación `Vf > Vc`.
+- [x] `vehicles.service.ts`, `fuel-prices.service.ts`, `vehicle-maintenance.service.ts` (catálogo).
+- [x] `vehicles.controller.ts`, `fuel-prices.controller.ts`, `vehicles.module.ts`; registrar en `app.module.ts`.
 
 ### Fase 3 — Backend: trayectos, tanqueos y mantenimientos (con `Expense`)
-- [ ] `vehicle-trips.service.ts`: snapshot, D7, extras → `Expense` en transacción con `findOrCreateBudgetForDate`.
-- [ ] `vehicle-refuels.service.ts`: tanqueo + `Expense` en transacción, odómetro monótono, actualización de precio por fecha.
-- [ ] Mantenimientos realizados con `Expense` y `updateCatalogPrice`.
-- [ ] Propagación de edición/borrado al `Expense` vinculado (D6).
+- [x] `vehicle-trips.service.ts`: snapshot, D7, extras → `Expense` en transacción con `findOrCreateBudgetForDate`.
+- [x] `vehicle-refuels.service.ts`: tanqueo + `Expense` en transacción, odómetro monótono, actualización de precio por fecha.
+- [x] Mantenimientos realizados con `Expense` y `updateCatalogPrice`.
+- [x] Propagación de edición/borrado al `Expense` vinculado (D6).
 
 ### Fase 4 — Backend: `Expense.vehicleId` y resumen
-- [ ] DTOs de expense (`vehicleId`, `null` en PATCH, filtro).
-- [ ] `expenses.service.ts`: validar vehículo, 400 en aporte de ahorro, filtro, join recortado, `duplicate`.
-- [ ] `budgets.service.ts`: `duplicate()` conserva `vehicleId`; `findOne()` trae `vehicle`.
-- [ ] `vehicle-summary.service.ts` reutilizando `applyMonthScope`.
+- [x] DTOs de expense (`vehicleId`, `null` en PATCH, filtro).
+- [x] `expenses.service.ts`: validar vehículo, 400 en aporte de ahorro, filtro, join recortado, `duplicate`.
+- [x] `budgets.service.ts`: `duplicate()` conserva `vehicleId`; `findOne()` trae `vehicle`.
+- [x] `vehicle-summary.service.ts` reutilizando `applyMonthScope`.
 
 ### Fase 5 — Frontend
 > Leer `frontend/DESIGN.md` y las skills `react-best-practices`, `react-hook-form`, `zod`, `tailwind-css-patterns`, `accessibility`, `frontend-design` antes de escribir.
-- [ ] Tipos en `src/types/index.ts` (copiados de los DTO reales).
-- [ ] `src/services/vehicles/*` y `src/hooks/vehicles/*` (calculadora con `useQuery` + debounce).
-- [ ] Componentes `src/components/vehicles/*`: `VehicleCard`, `VehicleForm`, `FuelPricesPanel`, `TripForm`, `TripCostCalculator`, `RefuelForm`, `MaintenanceItemForm`, `MaintenanceRecordForm`, `VehicleMonthlySummaryCard`.
-- [ ] Páginas `VehiclesView` y `VehicleDetailView` (pestañas Resumen, Trayectos, Tanqueos, Mantenimiento, Configuración; navegación por mes).
-- [ ] Rutas `/vehicles` y `/vehicles/:id` fuera de `FinancesLayout`; Sidebar; `FinancesDashboard`.
-- [ ] Selector "Vehículo" en `PlannedExpenseForm`, `ExpenseForm` y edición inline de `BudgetExpensesTable`; chip de vehículo.
-- [ ] Invalidaciones de React Query (tanqueo/mantenimiento/extras → `budgets`, `expenses`; `useExpenses` → `vehicles`).
-- [ ] Entrada del chip en `frontend/DESIGN.md`.
+- [x] Tipos en `src/types/index.ts` (copiados de los DTO reales).
+- [x] `src/services/vehicles/*` y `src/hooks/vehicles/*` (calculadora con `useQuery` + debounce).
+- [x] Componentes `src/components/vehicles/*`: `VehicleCard`, `VehicleForm`, `FuelPricesPanel`, `TripForm`, `TripCostCalculator`, `RefuelForm`, `MaintenanceItemForm`, `MaintenanceRecordForm`, `VehicleMonthlySummaryCard`.
+- [x] Páginas `VehiclesView` y `VehicleDetailView` (pestañas Resumen, Trayectos, Tanqueos, Mantenimiento, Configuración; navegación por mes).
+- [x] Rutas `/vehicles` y `/vehicles/:id` fuera de `FinancesLayout`; Sidebar; `FinancesDashboard`.
+- [x] Selector "Vehículo" en `PlannedExpenseForm`, `ExpenseForm` y edición inline de `BudgetExpensesTable`; chip de vehículo.
+- [x] Invalidaciones de React Query (tanqueo/mantenimiento/extras → `budgets`, `expenses`; `useExpenses` → `vehicles`).
+- [x] Entrada del chip en `frontend/DESIGN.md`.
 
 ### Fase 6 — MCP: actualizar `todo-api`
 > Requiere las Fases 2-4 terminadas (servicios exportados y DTO definitivos). Se ejecuta antes de la Fase 8 para que `@tester` valide las tools. Sin tools de borrado.
-- [ ] `vehicles.module.ts`: exportar `VehiclesService`, `FuelPricesService`, `VehicleMaintenanceService`, `VehicleTripsService`, `VehicleRefuelsService`, el servicio de mantenimientos realizados y `VehicleSummaryService`; `mcp.module.ts`: importar `VehiclesModule`.
-- [ ] `mcp.service.ts`: inyectar los servicios en el constructor y agregar `registerVehicleTools(server)` (llamado desde `createServer()`) con las 20 tools de la tabla de Evaluación MCP: schemas Zod idénticos a los DTO, `.strict()` + `registerTool` en las de escritura, `.refine` en `create_vehicle` (umbrales) y `create_maintenance_record` (`updateCatalogPrice` ⇒ `itemId`), handlers con `try/catch` → `ok()`/`err()` (`isError: true`).
-- [ ] Extender `create_expense` (`vehicleId?`), `update_expense` (`vehicleId?` nullable) y `list_expenses` (`vehicleId?`) y ajustar las descripciones de `get_expense`, `get_budget`, `duplicate_expense`, `duplicate_budget` y `delete_expense`.
-- [ ] Confirmar que no se registra ninguna tool `delete_*` de vehículos, ítems, trayectos, tanqueos, mantenimientos ni precios (`tools/list` lo comprueba).
-- [ ] `docs/mcps/README.md`: nota spec-041 (20 tools nuevas, 3 modificadas, sin borrados), conteos (91 tools, 64 financieras) y fila del anexo.
-- [ ] `docs/mcps/finanzas-personales.system-prompt.md`: aplicar los cambios descritos en "Qué debe decir el system prompt" (rol, modelo de datos, tabla de tools, reglas de negocio, flujos, límites). `asistente-personal.system-prompt.md` no se toca.
-- [ ] `docs/mcps/finanzas-personales.capacidades.md`: aplicar los cambios descritos en "Qué debe decir el anexo" (conteos, sección Vehículos, gastos, límites, trampas).
-- [ ] Verificar con `tools/list` y llamadas reales (`curl` a `/mcp` con `MCP_API_KEY`, en local) que cada una de las 20 tools y las 3 extendidas responde según contrato, incluidos los casos de error con `isError: true`; limpiar los datos de prueba vía REST (`DELETE /vehicles/:id`) y restaurar el precio de combustible previo.
+- [x] `vehicles.module.ts`: exportar `VehiclesService`, `FuelPricesService`, `VehicleMaintenanceService`, `VehicleTripsService`, `VehicleRefuelsService`, el servicio de mantenimientos realizados y `VehicleSummaryService`; `mcp.module.ts`: importar `VehiclesModule`.
+- [x] `mcp.service.ts`: inyectar los servicios en el constructor y agregar `registerVehicleTools(server)` (llamado desde `createServer()`) con las 20 tools de la tabla de Evaluación MCP: schemas Zod idénticos a los DTO, `.strict()` + `registerTool` en las de escritura, `.refine` en `create_vehicle` (umbrales) y `create_maintenance_record` (`updateCatalogPrice` ⇒ `itemId`), handlers con `try/catch` → `ok()`/`err()` (`isError: true`).
+- [x] Extender `create_expense` (`vehicleId?`), `update_expense` (`vehicleId?` nullable) y `list_expenses` (`vehicleId?`) y ajustar las descripciones de `get_expense`, `get_budget`, `duplicate_expense`, `duplicate_budget` y `delete_expense`.
+- [x] Confirmar que no se registra ninguna tool `delete_*` de vehículos, ítems, trayectos, tanqueos, mantenimientos ni precios (`tools/list` lo comprueba).
+- [x] `docs/mcps/README.md`: nota spec-041 (20 tools nuevas, 3 modificadas, sin borrados), conteos (91 tools, 64 financieras) y fila del anexo.
+- [x] `docs/mcps/finanzas-personales.system-prompt.md`: aplicar los cambios descritos en "Qué debe decir el system prompt" (rol, modelo de datos, tabla de tools, reglas de negocio, flujos, límites). `asistente-personal.system-prompt.md` no se toca.
+- [x] `docs/mcps/finanzas-personales.capacidades.md`: aplicar los cambios descritos en "Qué debe decir el anexo" (conteos, sección Vehículos, gastos, límites, trampas).
+- [ ] Verificar con `tools/list` y llamadas reales (`curl` a `/mcp` con `MCP_API_KEY`, en local) que cada una de las 20 tools y las 3 extendidas responde según contrato, incluidos los casos de error con `isError: true`; limpiar los datos de prueba vía REST (`DELETE /vehicles/:id`) y restaurar el precio de combustible previo. _Pendiente: sin base de datos; solo se verificó `tools/list` en memoria con servicios simulados._
 - [ ] Dejar el resultado de la verificación y los `TC-MCP-041-NNN` pendientes para `@tester`.
 
 ### Fase 7 — Documentación técnica
-- [ ] `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `CLAUDE.md` raíz (rutas y entidades), `spec/backlog.md`.
+- [x] `backend/CLAUDE.md`, `frontend/CLAUDE.md`, `CLAUDE.md` raíz (rutas y entidades), `spec/backlog.md`.
 
 ### Fase 8 — Pruebas y revisión
 - [ ] @tester: unit + e2e en verde. Ronda manual de `test-041`. @reviewer.
@@ -489,5 +489,5 @@ Casos `TC-MCP-041-NNN` a cubrir: `list_vehicles`/`get_vehicle`; `create_vehicle`
 
 ## Aprobación de implementación
 > Claude no escribe código de implementación hasta que esta sección esté marcada.
-- [ ] Paquete (spec + pruebas) aprobado por el usuario
-- **Fecha de aprobación:** —
+- [x] Paquete (spec + pruebas) aprobado por el usuario
+- **Fecha de aprobación:** 2026-12-10 ("Implementa el spec 041")

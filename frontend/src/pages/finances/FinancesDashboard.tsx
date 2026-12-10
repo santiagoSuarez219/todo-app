@@ -56,6 +56,14 @@ function SavingsIcon() {
   );
 }
 
+function VehicleIcon() {
+  return (
+    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11m-14 0h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2Zm1 6v2m12-2v2M7 14h.01M17 14h.01" />
+    </svg>
+  );
+}
+
 const SECTIONS: Section[] = [
   { label: 'Compras', description: 'Lista de deseos y wishlist', path: '/finances/purchases', icon: PurchaseIcon },
   { label: 'Cuentas', description: 'Cuentas bancarias y digitales', path: '/finances/accounts', icon: AccountIcon },
@@ -63,6 +71,7 @@ const SECTIONS: Section[] = [
   { label: 'Presupuestos', description: 'Gastos e ingresos de cada mes', path: '/finances/budgets', icon: BudgetIcon },
   { label: 'Deudas', description: 'Seguimiento de deudas y cuotas', path: '/finances/debts', icon: DebtIcon },
   { label: 'Ahorros', description: 'Fondo general y metas de compra', path: '/finances/savings', icon: SavingsIcon },
+  { label: 'Vehículos', description: 'Trayectos, tanqueos y costos', path: '/vehicles', icon: VehicleIcon },
 ];
 
 export default function FinancesDashboard() {

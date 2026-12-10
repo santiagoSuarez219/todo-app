@@ -15,6 +15,7 @@ import { Budget } from './budget.entity';
 import { Debt } from './debt.entity';
 import { SavingsGoal } from './savings-goal.entity';
 import { SavingsMovement } from '../../common/enums/savings-movement.enum';
+import { Vehicle } from '../../vehicles/entities/vehicle.entity';
 
 // spec-035: Expense absorbe a BudgetItem — una sola entidad para gastos
 // planeados (`plannedAmount`) y ejecutados (`amount` + `date`), que pueden
@@ -31,6 +32,7 @@ import { SavingsMovement } from '../../common/enums/savings-movement.enum';
 })
 @Index('IDX_expenses_savingsGoalId', ['savingsGoal'])
 @Index('IDX_expenses_budgetId', ['budget'])
+@Index('IDX_expenses_vehicleId', ['vehicle'])
 @Check(
   'CHK_expenses_has_amount',
   '"amount" IS NOT NULL OR "plannedAmount" IS NOT NULL',
@@ -111,6 +113,11 @@ export class Expense {
   @ManyToOne(() => SavingsGoal, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'savingsGoalId' })
   savingsGoal: SavingsGoal | null;
+
+  // spec-041: vehículo al que se atribuye el gasto (seguro, SOAT, tanqueos…).
+  @ManyToOne(() => Vehicle, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'vehicleId' })
+  vehicle?: Vehicle | null;
 
   @CreateDateColumn()
   createdAt: Date;

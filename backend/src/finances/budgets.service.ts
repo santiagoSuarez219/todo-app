@@ -9,6 +9,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { Income } from './entities/income.entity';
 import { Expense } from './entities/expense.entity';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { DuplicateBudgetDto } from './dto/duplicate-budget.dto';
@@ -168,6 +169,7 @@ export class BudgetsService {
       .leftJoinAndSelect('expenses.creditCard', 'expensesCreditCard')
       .leftJoin('expenses.savingsGoal', 'expensesGoal')
       .addSelect(['expensesGoal.id', 'expensesGoal.name'])
+      .leftJoinAndSelect('expenses.vehicle', 'expensesVehicle')
       .where('budget.id = :id', { id })
       .getOne();
 
@@ -189,7 +191,13 @@ export class BudgetsService {
       100;
 
     const expenses = sortBudgetExpenses(
-      (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
+      (budget.expenses ?? []).map((e) => {
+        // spec-041: del vehículo solo viaja `{ id, name }`.
+        if (e.vehicle) {
+          e.vehicle = { id: e.vehicle.id, name: e.vehicle.name } as Vehicle;
+        }
+        return withExecutionStatus(e);
+      }),
     );
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
@@ -511,6 +519,7 @@ export class BudgetsService {
             creditCard: expense.creditCard
               ? { id: expense.creditCard.id }
               : null,
+            vehicle: expense.vehicle ? { id: expense.vehicle.id } : null,
             amount: null,
             date: null,
             budget: savedBudget,

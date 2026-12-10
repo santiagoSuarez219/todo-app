@@ -198,6 +198,13 @@ verde, `cancelada` = gris (mismas clases que los badges de estado).
 El chip "Meta: <nombre>" usa el estilo neutro gris (gasto) o verde (deseo en
 `PurchaseCard`, enlazado al detalle de la meta).
 
+### Chip de vehículo (spec-041)
+
+`VehicleChip`: sin tokens nuevos. Chip **neutro con borde** (mismas clases que
+`ModeBadge`) con **ícono de carro** y el nombre del vehículo; texto oculto
+"Vehículo:" para lectores de pantalla. Se muestra junto a la descripción del
+gasto en la tabla del presupuesto. Sin vehículo no se renderiza.
+
 ### Badges de prioridad
 
 | Priority | Clases |
@@ -228,3 +235,4 @@ El chip "Meta: <nombre>" usa el estilo neutro gris (gasto) o verde (deseo en
 | `src/components/EnergyIndicator.tsx` | Indicador de energía |
 | `src/components/ModeBadge.tsx` | Chip del modo de colaboración con Claude |
 | `src/components/finances/SavingsMovementBadge.tsx` | Chip aporte/retiro de ahorro (spec-039) |
+| `src/components/vehicles/VehicleChip.tsx` | Chip de vehículo en gastos (spec-041) |

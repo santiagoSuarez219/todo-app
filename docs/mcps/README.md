@@ -8,7 +8,7 @@ herramientas expuestas.
 
 | MCP | Propósito | Estado | System prompt |
 |-----|-----------|--------|----------------|
-| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, presupuestos, deudas, ahorros y metas de ahorro) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
+| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, presupuestos, deudas, ahorros y metas de ahorro, vehículos y sus costos) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
 
 > Ambos system prompts consumen el **mismo** servidor MCP (`todo-api`, definido
 > en `backend/src/mcp/mcp.service.ts`) pero cada uno cubre un subconjunto de
@@ -45,6 +45,19 @@ herramientas expuestas.
 > si el mes ya tiene presupuesto; `duplicate_budget` copia dentro del destino
 > existente; `get_budget` devuelve además `incomes`.
 
+> **spec-041:** vehículos, trayectos y costos. 20 tools nuevas (`list_vehicles`,
+> `get_vehicle`, `create_vehicle`, `update_vehicle`, `list_fuel_prices`,
+> `update_fuel_price`, `list_maintenance_items`, `create_maintenance_item`,
+> `update_maintenance_item`, `estimate_trip_cost`, `list_vehicle_trips`,
+> `create_vehicle_trip`, `update_vehicle_trip`, `list_vehicle_refuels`,
+> `create_vehicle_refuel`, `update_vehicle_refuel`, `list_maintenance_records`,
+> `create_maintenance_record`, `update_maintenance_record`,
+> `get_vehicle_monthly_summary`) y 3 modificadas: `create_expense`,
+> `update_expense` y `list_expenses` aceptan `vehicleId`; las respuestas de
+> gastos incluyen `vehicle`. **No** hay tools de borrado (se archiva con
+> `isActive: false`; el borrado es solo UI/REST). Las consume
+> `finanzas-personales`. Pendiente la verificación en vivo.
+
 ## Referencias de capacidades
 
 Además de los system prompts (que instruyen al agente), esta carpeta tiene
@@ -54,9 +67,9 @@ parámetros y con qué límites. Útiles para revisar el contrato sin leer
 
 | Documento | Cubre |
 |---|---|
-| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 44 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, ahorros y metas, tarjetas, cuentas, lista de deseos), con parámetros exactos, límites conocidos y trampas |
+| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 64 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, ahorros y metas, tarjetas, cuentas, lista de deseos, vehículos), con parámetros exactos, límites conocidos y trampas |
 
-De las 71 herramientas del servidor, 44 son financieras y 27 de
+De las 91 herramientas del servidor, 64 son financieras y 27 de
 proyectos/actividades.
 
 ## Autenticación (spec-021)

@@ -11,6 +11,8 @@ const ROUTE_TITLES: { pattern: string; label: string }[] = [
   { pattern: '/activities/backlog', label: 'Backlog' },
   { pattern: '/projects', label: 'Proyectos' },
   { pattern: '/projects/:id', label: 'Proyecto' },
+  { pattern: '/vehicles', label: 'Vehículos' },
+  { pattern: '/vehicles/:id', label: 'Vehículo' },
   { pattern: '/finances', label: 'Finanzas' },
   { pattern: '/finances/purchases', label: 'Compras' },
   { pattern: '/finances/accounts', label: 'Cuentas' },

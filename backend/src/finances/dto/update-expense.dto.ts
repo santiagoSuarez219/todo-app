@@ -12,6 +12,7 @@ export class UpdateExpenseDto extends PartialType(
     'budgetId',
     'paymentDate',
     'savingsGoalId',
+    'vehicleId',
   ] as const),
 ) {
   @ApiPropertyOptional({
@@ -45,4 +46,14 @@ export class UpdateExpenseDto extends PartialType(
   @IsUUID()
   @IsOptional()
   savingsGoalId?: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description: 'Vehículo del gasto (spec-041). `null` lo desvincula.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  @IsOptional()
+  vehicleId?: string | null;
 }
