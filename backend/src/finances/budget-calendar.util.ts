@@ -23,18 +23,33 @@ export function autoBudgetName(month: number, year: number): string {
   return `Presupuesto ${MONTH_NAMES_ES[month - 1]} ${year}`;
 }
 
-/** Devuelve el presupuesto del mes; si no existe, lo crea con nombre autogenerado. */
+/**
+ * Devuelve el presupuesto del mes; si no existe, lo crea vacío con nombre
+ * autogenerado. spec-040 (T5): `ON CONFLICT DO NOTHING` y luego lectura, para
+ * tolerar creaciones simultáneas sin atrapar el 23505 (en Postgres abortaría
+ * la transacción en curso).
+ */
 export async function findOrCreateBudget(
   manager: EntityManager,
   year: number,
   month: number,
 ): Promise<Budget> {
-  const existing = await manager.findOne(Budget, { where: { month, year } });
+  const where = { month, year };
+  const existing = await manager.findOne(Budget, { where });
   if (existing) return existing;
-  const created = manager.create(Budget, {
-    name: autoBudgetName(month, year),
-    month,
-    year,
-  });
-  return manager.save(created);
+  await manager.query(
+    `INSERT INTO "budgets" ("name", "month", "year") VALUES ($1, $2, $3) ON CONFLICT ("month", "year") DO NOTHING`,
+    [autoBudgetName(month, year), month, year],
+  );
+  return manager.findOneOrFail(Budget, { where });
+}
+
+/** Igual que `findOrCreateBudget`, para el mes de una fecha `'YYYY-MM-DD'`. */
+export function findOrCreateBudgetForDate(
+  manager: EntityManager,
+  date: string,
+): Promise<Budget> {
+  // Se parte el string: `new Date()` correría el día 1 al mes anterior.
+  const [year, month] = date.split('-').map(Number);
+  return findOrCreateBudget(manager, year, month);
 }

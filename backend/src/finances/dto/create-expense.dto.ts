@@ -67,7 +67,7 @@ export class CreateExpenseDto {
   @ApiPropertyOptional({
     example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     description:
-      'Presupuesto al que pertenece. Si se omite y `date` cae en un mes con presupuesto, se asigna automáticamente.',
+      'Presupuesto al que pertenece. Si se omite, se asigna el del mes de `date` (se crea si no existe). Obligatorio si no hay `date`.',
   })
   @IsUUID()
   @IsOptional()

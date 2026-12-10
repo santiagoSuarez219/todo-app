@@ -35,7 +35,7 @@ export class ExpensesController {
   @ApiOperation({
     summary:
       'Create a new expense: planned (plannedAmount only), executed (amount+date only) or settled (both). ' +
-      'Requires at least plannedAmount or (amount and date). If budgetId is omitted and date falls in a month with an existing budget, it is auto-assigned.',
+      'Requires at least plannedAmount or (amount and date). Requires date or budgetId. If budgetId is omitted, the expense is assigned to the budget of the month of date, which is created if missing.',
   })
   @ApiCreatedResponse({ type: Expense })
   create(@Body() dto: CreateExpenseDto): Promise<Expense> {
@@ -45,7 +45,7 @@ export class ExpensesController {
   @Post(':id/duplicate')
   @ApiOperation({
     summary:
-      'Duplicate an expense to another month, copying it as-is (amount/date included if the source had them)',
+      'Duplicate an expense to another month, copying it as-is (amount/date included if the source had them). Creates the destination budget if missing.',
   })
   @ApiCreatedResponse({ type: Expense })
   @ApiNotFoundResponse()
@@ -77,7 +77,7 @@ export class ExpensesController {
   @Patch(':id')
   @ApiOperation({
     summary:
-      'Update an expense. An explicit budgetId (including null) always wins over auto-vínculo; changing date only re-links if the expense had no budget yet.',
+      'Update an expense. An explicit budgetId always wins; null is rejected (400). Changing date only links (creating the budget if missing) when the expense had no budget yet.',
   })
   @ApiOkResponse({ type: Expense })
   @ApiNotFoundResponse()

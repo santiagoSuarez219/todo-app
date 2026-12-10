@@ -41,6 +41,7 @@ export class BudgetsController {
       'Create a new budget. Nace vacío: los gastos se agregan vía POST /finances/expenses con budgetId.',
   })
   @ApiCreatedResponse({ type: Budget })
+  @ApiConflictResponse({ description: 'Budget already exists for month' })
   create(@Body() dto: CreateBudgetDto): Promise<Budget> {
     return this.budgetsService.create(dto);
   }
@@ -48,13 +49,10 @@ export class BudgetsController {
   @Post(':id/duplicate')
   @ApiOperation({
     summary:
-      'Duplicate a budget to another month/year. Copia solo el plan de los gastos (plannedAmount) y todos los ingresos; amount/date quedan en null en el destino.',
+      'Duplicate a budget to another month/year. Copia solo el plan de los gastos (plannedAmount) y todos los ingresos; amount/date quedan en null en el destino. Si el destino ya existe, copia dentro de él.',
   })
   @ApiCreatedResponse()
   @ApiNotFoundResponse({ description: 'Source budget not found' })
-  @ApiConflictResponse({
-    description: 'Budget already exists for destination month/year',
-  })
   duplicate(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: DuplicateBudgetDto,
@@ -86,7 +84,8 @@ export class BudgetsController {
 
   @Get(':id')
   @ApiOperation({
-    summary: 'Get a budget by ID (includes its expenses, planned and executed)',
+    summary:
+      'Get a budget by ID (includes its expenses and the incomes of its month)',
   })
   @ApiOkResponse({ type: Budget })
   @ApiNotFoundResponse()

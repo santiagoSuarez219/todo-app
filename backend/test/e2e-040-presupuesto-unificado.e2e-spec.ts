@@ -693,6 +693,23 @@ describe('spec-040 — Presupuesto unificado (e2e)', () => {
     });
   });
 
+  describe('AC-14: duplicar sobre el propio mes', () => {
+    it('responde 400 y no duplica el plan', async () => {
+      const budget = await createBudget(2032, 11, '[E2E-040] Mismo mes');
+      await createExpense({
+        description: '[E2E-040] Plan único',
+        plannedAmount: 5000,
+        budgetId: budget.id,
+      });
+      const res = await post(
+        `/api/v1/finances/budgets/${budget.id}/duplicate`,
+        { month: 11, year: 2032 },
+      );
+      expect(res.status).toBe(400);
+      expect((await getBudget(budget.id)).expenses).toHaveLength(1);
+    });
+  });
+
   // ═══ AC-16 ════════════════════════════════════════════════════════════════
   describe('AC-16: CDTs eliminados', () => {
     it('GET /finances/cdts -> 404', async () => {

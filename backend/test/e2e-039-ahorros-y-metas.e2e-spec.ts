@@ -725,6 +725,8 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
         description: '[E2E-039] AC6 aporte planeado',
         type: 'ahorro',
         plannedAmount: 70000,
+        // spec-040: un gasto sin fecha necesita budgetId.
+        budgetId: (await ensureBudget(Y, 12)).id,
       });
 
       const s = await summary();
@@ -914,6 +916,8 @@ describe('spec-039 — Ahorros: fondo general, aportes/retiros y metas (e2e)', (
         savingsMovement: 'retiro',
         savingsGoalId: goalId,
         plannedAmount: 999999,
+        // spec-040: un gasto sin fecha necesita budgetId.
+        budgetId: (await ensureBudget(Y, 1)).id,
       });
       const g = await getGoal(goalId);
       expect(num(g.withdrawnAmount)).toBe(100000);

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -51,6 +52,7 @@ export interface BudgetDetail extends Budget {
   previousBudget: BudgetNeighbor | null;
   nextBudget: BudgetNeighbor | null;
   totalIncome: number;
+  incomes: Income[];
   plannedTotal: number;
   executedTotal: number;
   variance: number;
@@ -109,6 +111,16 @@ export class BudgetsService {
   ) {}
 
   async create(dto: CreateBudgetDto): Promise<Budget> {
+    // spec-040 (T4): el mes puede estar ocupado por un presupuesto auto-creado.
+    const existing = await this.budgetsRepository.findOneBy({
+      month: dto.month,
+      year: dto.year,
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Budget already exists for month ${dto.month}/${dto.year}`,
+      );
+    }
     const budget = this.budgetsRepository.create({
       name: dto.name,
       month: dto.month,
@@ -160,15 +172,20 @@ export class BudgetsService {
 
     if (!budget) throw new NotFoundException(`Budget ${id} not found`);
 
-    const totalIncome = await this.incomesRepository
+    // spec-040: los ingresos del mes viajan con el detalle (se asocian por fecha).
+    const incomes = await this.incomesRepository
       .createQueryBuilder('income')
-      .select('COALESCE(SUM(income.amount), 0)', 'total')
       .where('EXTRACT(month FROM income.date) = :month', {
         month: budget.month,
       })
       .andWhere('EXTRACT(year FROM income.date) = :year', { year: budget.year })
-      .getRawOne()
-      .then((r) => Number(r.total));
+      .orderBy('income.date', 'ASC')
+      .addOrderBy('income.createdAt', 'ASC')
+      .getMany();
+    // Suma en centavos para no arrastrar error de coma flotante.
+    const totalIncome =
+      incomes.reduce((sum, i) => sum + Math.round(Number(i.amount) * 100), 0) /
+      100;
 
     const expenses = sortBudgetExpenses(
       (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
@@ -187,6 +204,7 @@ export class BudgetsService {
       previousBudget,
       nextBudget,
       totalIncome,
+      incomes,
       plannedTotal,
       executedTotal,
       variance: plannedTotal - executedTotal,
@@ -426,25 +444,15 @@ export class BudgetsService {
     dto: DuplicateBudgetDto,
   ): Promise<DuplicateBudgetResult> {
     const sourceBudget = await this.findOne(sourceId);
-
-    const existingBudget = await this.budgetsRepository.findOne({
-      where: { month: dto.month, year: dto.year },
-    });
-    if (existingBudget) {
-      throw new ConflictException(
-        `Budget already exists for month ${dto.month}/${dto.year}`,
+    // spec-040: como se copia dentro del destino existente, duplicar sobre el
+    // propio mes duplicaría todo el plan.
+    if (sourceBudget.month === dto.month && sourceBudget.year === dto.year) {
+      throw new BadRequestException(
+        'El mes destino debe ser distinto al del presupuesto de origen.',
       );
     }
 
-    const incomes = await this.incomesRepository
-      .createQueryBuilder('income')
-      .where('EXTRACT(month FROM income.date) = :month', {
-        month: sourceBudget.month,
-      })
-      .andWhere('EXTRACT(year FROM income.date) = :year', {
-        year: sourceBudget.year,
-      })
-      .getMany();
+    const { incomes } = sourceBudget;
 
     // spec-035, decisión 5: duplicar copia solo el plan. Se excluyen los
     // ítems de cuota de deuda (spec-026, decisión 9): ya están, o estarán,
@@ -457,13 +465,20 @@ export class BudgetsService {
         expense.savingsGoal == null,
     );
 
-    return this.dataSource.transaction(async (manager) => {
-      const destBudget = manager.create(Budget, {
-        name: dto.name ?? sourceBudget.name,
-        month: dto.month,
-        year: dto.year,
-      });
-      const savedBudget = await manager.save(destBudget);
+    const result = await this.dataSource.transaction(async (manager) => {
+      // spec-040, decisión 6: si el mes destino ya tiene presupuesto se copia
+      // dentro de él, conservando su nombre y sus gastos.
+      const savedBudget =
+        (await manager.findOne(Budget, {
+          where: { month: dto.month, year: dto.year },
+        })) ??
+        (await manager.save(
+          manager.create(Budget, {
+            name: dto.name ?? sourceBudget.name,
+            month: dto.month,
+            year: dto.year,
+          }),
+        ));
 
       let copiedExpenses: Expense[] = [];
       if (plannedExpenses.length > 0) {
@@ -491,9 +506,7 @@ export class BudgetsService {
             budget: savedBudget,
           }),
         );
-        copiedExpenses = (await manager.save(newExpenses)).map((e) =>
-          withExecutionStatus(e),
-        );
+        copiedExpenses = await manager.save(newExpenses);
       }
 
       let incomesCopied = 0;
@@ -516,39 +529,15 @@ export class BudgetsService {
         incomesCopied = newIncomes.length;
       }
 
-      const totalIncome = incomes.reduce((sum, i) => sum + Number(i.amount), 0);
-      const plannedTotal = this.sumPlanned(copiedExpenses);
-      const byType = this.computeTypeBreakdown(copiedExpenses, totalIncome);
-
-      const { previousBudget, nextBudget } = await this.findNeighbors(
-        savedBudget.year,
-        savedBudget.month,
-      );
-
-      const budgetDetail: BudgetDetail = {
-        previousBudget,
-        nextBudget,
-        id: savedBudget.id,
-        name: savedBudget.name,
-        month: savedBudget.month,
-        year: savedBudget.year,
-        expenses: copiedExpenses,
-        createdAt: savedBudget.createdAt,
-        updatedAt: savedBudget.updatedAt,
-        totalIncome,
-        plannedTotal,
-        executedTotal: 0,
-        variance: plannedTotal,
-        byType,
-        savingsWithdrawals: this.computeSavingsWithdrawals(copiedExpenses),
-      };
-
       return {
-        budget: budgetDetail,
+        budgetId: savedBudget.id,
         plannedExpensesCopied: copiedExpenses.length,
         incomesCopied,
       };
     });
+
+    const { budgetId, ...counts } = result;
+    return { budget: await this.findOne(budgetId), ...counts };
   }
 
   private shiftDate(
