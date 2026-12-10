@@ -31,7 +31,7 @@
 | Presupuesto 2029-08 "[TEST-040] Borrar con ingresos" (TC-014) | `POST /finances/budgets` | `78df6229-04f3-48ff-b5af-5008b6ae3548` | ✅ |
 | Ingreso "[TEST-040] Ingreso de agosto" 100000, 2029-08-10 (TC-014) | `POST /finances/incomes` | `f154eb0d-11cd-4383-9e68-702c08dba0e4` | ✅ |
 | Meta "[TEST-040] Meta" 400000, 2 cuotas desde 2029-03 (TC-015) | `POST /finances/savings/goals` | `9413a9c5-41d8-44f9-a694-82996db95a1a` | ✅ |
-| Presupuestos auto-creados 2029-05, 2029-06, 2029-07 (TC-008, 011, 012) | auto (backend) | `{{ids}}` | ✅ |
+| Presupuestos auto-creados 2029-05, 2029-06, 2029-07 (TC-008, 011, 012) | auto (backend) | se borraron con la rama | ✅ |
 
 **Entorno de pruebas:** backend y frontend locales contra la rama desechable de Neon `spec-040-ronda-manual` (`br-frosty-rice-aqyj3spz`), migrada hasta `...06`. Meses de 2029 porque la copia de producción ya tiene presupuestos en 2027
 **Fecha de la ronda:** 2026-12-10
@@ -246,99 +246,99 @@
 **Precondición:** Servidor de spec-040 en marcha.
 **Input de prueba:** `tools/list`
 **Output esperado:** 71 tools en total, 44 financieras. Ninguna se llama `list_cdts`, `get_cdt`, `get_active_cdts`, `create_cdt`, `update_cdt` ni `delete_cdt`.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037. Se comprobó el total de 71 tools y ninguna de CDT.
 
 ### TC-MCP-040-002 — Llamar a una tool de CDT eliminada
 **Herramienta probada:** `create_cdt` (inexistente) en `todo-api`
 **Precondición:** Servidor de spec-040 en marcha.
 **Input de prueba:** `tools/call` con `name: "create_cdt"` y argumentos cualesquiera
 **Output esperado:** Error de tool desconocida (error JSON-RPC o `isError: true`); no se crea nada.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-003 — create_expense en un mes sin presupuesto lo crea (AC-18)
 **Herramienta probada:** `create_expense` y `list_budgets` en `todo-api`
 **Precondición:** No existe presupuesto 2029-03 (verificar con `list_budgets`).
 **Input de prueba:** `create_expense` con `description: "[TEST-040] MCP gasto"`, `type: "basico"`, `amount: 50000`, `date: "2029-03-10"`, sin `budgetId`
 **Output esperado:** El gasto devuelto trae `budget` no nulo. `list_budgets` incluye un presupuesto 03/2029 llamado "Presupuesto Marzo 2029" y su `id` es `budget.id`.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-004 — Segundo gasto del mismo mes reutiliza el presupuesto
 **Herramienta probada:** `create_expense` y `list_budgets` en `todo-api`
 **Precondición:** TC-MCP-040-003 ejecutado (presupuesto 2029-03 auto-creado).
 **Input de prueba:** `create_expense` con `date: "2029-03-20"`, `amount: 20000`, sin `budgetId`
 **Output esperado:** Mismo `budget.id` que el gasto anterior; `list_budgets` sigue con un solo presupuesto de 03/2029.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-005 — create_expense con budgetId explícito y sin date
 **Herramienta probada:** `create_expense` en `todo-api`
 **Precondición:** Presupuesto 2029-03 existente (id conocido).
 **Input de prueba:** `create_expense` con `plannedAmount: 30000`, `budgetId` del presupuesto, sin `date` ni `amount`
 **Output esperado:** Gasto creado solo con plan, vinculado a ese `budgetId`; no se crea otro presupuesto.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-006 — update_expense asigna date a un gasto sin presupuesto (T3)
 **Herramienta probada:** `update_expense` en `todo-api`
 **Precondición:** Un gasto sin presupuesto (dato heredado; solo existe si se montó por SQL con autorización del usuario) **o**, alternativamente, verificar T3 con un gasto con presupuesto. No existe forma de crear uno sin presupuesto por API tras spec-040: si no se puede montar, dejar el caso como "cubierto por e2e AC-6".
 **Input de prueba:** (a) gasto con presupuesto 2029-03: `update_expense` con `amount` y `date: "2029-05-02"`; (b) gasto heredado sin presupuesto: `update_expense` con `amount` y `date: "2029-05-02"`; (c) `update_expense` con `budgetId: null` sobre un gasto con presupuesto.
 **Output esperado:** (a) conserva su `budgetId` y no se crea presupuesto de mayo. (b) queda vinculado a "Presupuesto Mayo 2029", creado si faltaba. (c) error de tool (T2).
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037. La variante (b), gasto heredado sin presupuesto, la cubre el e2e AC-6.
 
 ### TC-MCP-040-007 — duplicate_expense a un mes sin presupuesto
 **Herramienta probada:** `duplicate_expense` y `list_budgets` en `todo-api`
 **Precondición:** Un gasto `[TEST-040]` en 2029-03; no existe presupuesto 2029-06.
 **Input de prueba:** `duplicate_expense` con `expenseId` del gasto, `month: 6`, `year: 2029`
 **Output esperado:** La copia trae `budget` no nulo; `list_budgets` incluye "Presupuesto Junio 2029" y es el de la copia.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-008 — create_income en un mes sin presupuesto y get_budget con incomes (AC-18)
 **Herramienta probada:** `create_income`, `list_budgets` y `get_budget` en `todo-api`
 **Precondición:** No existe presupuesto 2029-07.
 **Input de prueba:** `create_income` con `description: "[TEST-040] MCP ingreso"`, `type: "sueldo"`, `amount: 2000000`, `date: "2029-07-05"`; luego `get_budget` del presupuesto creado
 **Output esperado:** `list_budgets` incluye 07/2029 (auto-creado); el ingreso devuelto no tiene `budgetId`; `get_budget` trae `incomes` con ese ingreso y `totalIncome` igual a su suma.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-009 — create_budget duplicado devuelve error de tool (AC-18)
 **Herramienta probada:** `create_budget` en `todo-api`
 **Precondición:** Presupuesto 2029-03 existente (cualquier origen).
 **Input de prueba:** `create_budget` con `name: "[TEST-040] Duplicado"`, `month: 3`, `year: 2029`
 **Output esperado:** `isError: true` con mensaje `Budget already exists for month 3/2029` (409); no se crea un segundo presupuesto.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-010 — list_budgets incluye los auto-creados
 **Herramienta probada:** `list_budgets` en `todo-api`
 **Precondición:** Casos 003, 007 y 008 ejecutados.
 **Input de prueba:** `list_budgets` con `year: 2029`
 **Output esperado:** Aparecen 03, 06 y 07 de 2029 con nombre autogenerado `"Presupuesto <Mes> 2029"`, sin duplicados por mes.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-011 — get_monthly_expense_summary de un mes con presupuesto auto-creado
 **Herramienta probada:** `get_monthly_expense_summary` en `todo-api`
 **Precondición:** Gastos de TC-MCP-040-003/004 en 2029-03.
 **Input de prueba:** `get_monthly_expense_summary` con `year: 2029`, `month: 3`
 **Output esperado:** `executedTotal` = 70000 (50000 + 20000) y `unplannedTotal` = 70000; `budgetId` no nulo en el resumen (`null` solo en meses sin movimientos).
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ### TC-MCP-040-012 — create_expense sin date ni budgetId es error
 **Herramienta probada:** `create_expense` en `todo-api`
 **Precondición:** Servidor de spec-040 en marcha.
 **Input de prueba:** `create_expense` con `description: "[TEST-040] Sin fecha"`, `type: "basico"`, `plannedAmount: 10000`, sin `date` ni `budgetId`
 **Output esperado:** Error de validación (`.refine()` del schema) o `isError: true` (400); no se crea ningún gasto.
-**Estado:** ⬜ Pendiente
-**Hallazgos:** {{observaciones}}
+**Estado:** ✅ Aprobado
+**Hallazgos:** Verificado el 2026-12-10 por Claude con un guion JSON-RPC contra una rama de Neon, usando meses de 2037.
 
 ## Resumen de la ronda
 - Aprobados: 16 UI — Fallidos: 0 — Pendientes: 0 UI
-- MCP: los 12 casos se verificaron por JSON-RPC con un guion (meses de 2037); ver el spec
-- Hallazgos escalados a `spec/backlog.md`: ninguno
+- Aprobados: 12 MCP (por JSON-RPC con un guion, meses de 2037)
+- Hallazgos escalados a `spec/backlog.md`: filtro "Solo planeados", barra de scroll en modo oscuro y variante sin probar de TC-040-002
 - Limpieza de datos de prueba: ✅ Completada (se borró la rama de Neon `spec-040-ronda-manual` completa)

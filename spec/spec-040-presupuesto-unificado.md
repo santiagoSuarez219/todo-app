@@ -342,7 +342,7 @@ Despliegue, paso 2).
 - **Residuo de presupuestos en e2e:** las pruebas que crean gastos o ingresos dejan presupuestos auto-creados; la limpieza debe borrarlos.
 - **Ingresos huérfanos de vista:** al borrar un presupuesto sus ingresos sobreviven pero no se ven hasta recrear el mes; se mitiga con el texto del `ConfirmDialog`.
 - **Migración destructiva:** `DROP TABLE cdts` es irreversible en producción; la rama de respaldo en Neon es obligatoria.
-- **e2e-040 aún no ejecutado:** no había Postgres local al redactarlo; antes de aprobar conviene correrlo para confirmar el rojo por comportamiento. Compila con el mismo error TS2322 (`authCookies`) que ya tienen los 18 e2e anteriores.
+- **Error de tipos en los e2e:** `e2e-040` compila con el mismo TS2322 (`authCookies`) que ya tienen los 18 e2e anteriores. Se ejecutó en una rama de Neon y pasa.
 - **e2e con datos reales:** los casos AC-9 de spec-035 paginan de 20 en 20 y fallan contra datos de producción (backlog).
 
 ## Aprobación de implementación
