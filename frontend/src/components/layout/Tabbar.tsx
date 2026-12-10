@@ -97,7 +97,8 @@ export default function Tabbar({ onCreateActivity }: Props) {
         {dark ? <SunIcon /> : <MoonIcon />}
       </button>
 
-      {/* Dos mitades iguales para que el botón de acción quede centrado. */}
+      {/* Dos mitades iguales (3 y 2 entradas, según el largo de los rótulos)
+          para que el botón de acción quede centrado. */}
       <div className="flex flex-1 min-w-0">
         <NavLink to="/" end className={tabCls}>
           <HomeIcon />
@@ -107,6 +108,11 @@ export default function Tabbar({ onCreateActivity }: Props) {
         <NavLink to="/activities/today" className={tabCls}>
           <TodayIcon />
           <span>Hoy</span>
+        </NavLink>
+
+        <NavLink to="/activities/backlog" className={tabCls}>
+          <BacklogIcon />
+          <span>Backlog</span>
         </NavLink>
       </div>
 
@@ -122,11 +128,6 @@ export default function Tabbar({ onCreateActivity }: Props) {
       </div>
 
       <div className="flex flex-1 min-w-0">
-        <NavLink to="/activities/backlog" className={tabCls}>
-          <BacklogIcon />
-          <span>Backlog</span>
-        </NavLink>
-
         <NavLink
           to="/projects"
           className={({ isActive }) =>
