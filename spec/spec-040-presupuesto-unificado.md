@@ -1,4 +1,4 @@
-# spec-040 — [IN PROGRESS] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
+# spec-040 — [TESTING] Presupuesto unificado: gastos e ingresos del mes en el presupuesto, y eliminación de CDTs
 
 > Estado inicial obligatorio: `[NOT STARTED]`.
 > Actualizar a `[IN PROGRESS]`, `[TESTING]` o `[DONE]` según avance.
