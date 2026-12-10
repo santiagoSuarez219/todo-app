@@ -95,4 +95,13 @@ export class CreateExpenseDto {
   @IsUUID()
   @IsOptional()
   savingsGoalId?: string;
+
+  @ApiPropertyOptional({
+    example: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    description:
+      'Vehículo al que se atribuye el gasto (spec-041). No aplica a aportes de ahorro.',
+  })
+  @IsUUID()
+  @IsOptional()
+  vehicleId?: string;
 }

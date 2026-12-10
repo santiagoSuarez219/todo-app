@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ExpenseType, SavingsMovement } from '../../types';
 import type { CreateExpenseDto } from '../../types';
 import { useSavingsGoals } from '../../hooks/finances/useSavingsGoals';
+import { VehicleSelect } from '../vehicles/VehicleSelect';
 
 // spec-035: reemplaza a BudgetItemForm — agregar un ítem al presupuesto es
 // ahora crear un Expense con `plannedAmount` + `budgetId`, sin `amount`/
@@ -25,6 +26,8 @@ const schema = z.object({
   // spec-039: solo aplican con type 'ahorro'; se limpian al cambiar de tipo.
   savingsMovement: z.nativeEnum(SavingsMovement),
   savingsGoalId: z.union([z.literal(''), z.string().uuid()]).optional(),
+  // spec-041: no aplica a aportes de ahorro.
+  vehicleId: z.union([z.literal(''), z.string().uuid()]).optional(),
 });
 
 type FormValues = z.output<typeof schema>;
@@ -49,14 +52,18 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
       paymentDate: '',
       savingsMovement: SavingsMovement.APORTE,
       savingsGoalId: '',
+      vehicleId: '',
     },
   });
   const type = useWatch({ control, name: 'type' });
   const isSavings = type === 'ahorro';
+  const movement = useWatch({ control, name: 'savingsMovement' });
+  const isContribution = isSavings && movement === SavingsMovement.APORTE;
   const typeField = register('type');
 
   async function handleAdd(values: FormValues) {
-    const { savingsMovement, savingsGoalId, ...rest } = values;
+    const { savingsMovement, savingsGoalId, vehicleId, ...rest } = values;
+    const contributes = values.type === 'ahorro' && savingsMovement === SavingsMovement.APORTE;
     await onSubmit({
       ...rest,
       paymentDate: values.paymentDate || undefined,
@@ -65,6 +72,7 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
       ...(values.type === 'ahorro'
         ? { savingsMovement, ...(savingsGoalId ? { savingsGoalId } : {}) }
         : {}),
+      ...(vehicleId && !contributes ? { vehicleId } : {}),
     });
     reset();
   }
@@ -151,6 +159,11 @@ export default function PlannedExpenseForm({ budgetId, onSubmit, loading }: Prop
             </select>
           </div>
         </>
+      )}
+      {!isContribution && (
+        <div className="w-44 shrink-0">
+          <VehicleSelect {...register('vehicleId')} title="Vehículo (opcional)" className={`${inputCls} w-full`} />
+        </div>
       )}
       <button
         type="submit"

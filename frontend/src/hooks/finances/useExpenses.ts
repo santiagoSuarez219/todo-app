@@ -45,6 +45,7 @@ export function useCreateExpense() {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -57,6 +58,7 @@ export function useUpdateExpense() {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -69,6 +71,7 @@ export function useDeleteExpense() {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -81,6 +84,7 @@ export function useDuplicateExpense() {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }

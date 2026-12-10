@@ -20,6 +20,8 @@ import CurrentBudgetRedirect from './pages/finances/budget-detail/CurrentBudgetR
 import DebtsView from './pages/finances/DebtsView';
 import SavingsView from './pages/finances/SavingsView';
 import SavingsGoalDetailView from './pages/finances/SavingsGoalDetailView';
+import VehiclesView from './pages/vehicles/VehiclesView';
+import VehicleDetailView from './pages/vehicles/VehicleDetailView';
 
 function FinancesLayout() {
   return (
@@ -61,6 +63,9 @@ export default function App() {
           <Route path="activities/overdue" element={<OverdueView />} />
           <Route path="activities/backlog" element={<BacklogView />} />
           <Route path="activities/schedule" element={<ScheduleView />} />
+          {/* spec-041: fuera de FinancesLayout para que sirva en móvil. */}
+          <Route path="vehicles" element={<VehiclesView />} />
+          <Route path="vehicles/:id" element={<VehicleDetailView />} />
           <Route element={<FinancesLayout />}>
             <Route path="finances" element={<FinancesDashboard />} />
             <Route path="finances/expenses" element={<CurrentBudgetRedirect />} />

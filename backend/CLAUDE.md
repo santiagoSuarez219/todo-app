@@ -214,12 +214,37 @@ Todos siguen el mismo patrón CRUD base (`POST`, `GET` paginado, `GET /:id`, `PA
 
 ---
 
+### Vehículos — `/api/v1/{vehicles,fuel-prices}` (spec-041)
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET/POST/PATCH/DELETE | `/vehicles[/:id]` | CRUD (`?includeInactive=`); la respuesta añade `currentOdometer`, `wearCostPerKm`, `currentFuelPrice`, `realKmPerGallon` |
+| GET | `/vehicles/monthly-summary?year=&month=` y `/vehicles/:id/monthly-summary` | Resumen mensual (estimado vs real) |
+| POST | `/vehicles/:id/trip-estimate` | Calculadora; responde 200 y no persiste |
+| GET / PUT | `/fuel-prices`, `/fuel-prices/:fuelType` | Precio por tipo de combustible (sin borrado) |
+| GET/POST/PATCH/DELETE | `/vehicles/:id/{maintenance-items,trips,refuels,maintenance-records}[/:subId]` | Catálogo, trayectos, tanqueos y mantenimientos realizados |
+
+**Reglas:**
+- Un trayecto es un **estimado** con snapshot de precios: no crea gasto, salvo
+  peajes + parqueadero > 0 (un solo `Expense` ejecutado).
+- Tanqueos y mantenimientos crean su `Expense` en el presupuesto del mes. Editar
+  el registro propaga al gasto sin moverlo de presupuesto; editar el gasto no
+  actualiza el registro. Borrar el registro borra el gasto; borrar el gasto deja
+  `expenseId = null`.
+- `Expense.vehicleId` es opcional: no aplica a aportes de ahorro y no se puede
+  cambiar en un gasto generado (400).
+- Un vehículo archivado no admite trayectos ni tanqueos nuevos.
+- Fórmula y rendimiento real: funciones puras `trip-cost.util.ts` y
+  `refuel-efficiency.util.ts`. Los decimales del módulo salen como `number`.
+
+---
+
 ## Arquitectura y patrones internos
 
 ```
 src/
 ├── main.ts                        Bootstrap, CORS, pipes, filtros, Swagger
-├── app.module.ts                  Módulo raíz — importa Projects, Activities, Mcp, Finances
+├── app.module.ts                  módulo raíz — importa Projects, Activities, Mcp, Finances, Vehicles
 ├── data-source.ts                 DataSource TypeORM para CLI de migraciones
 │
 ├── projects/
@@ -252,6 +277,9 @@ src/
 │   ├── savings-goals.service.ts / .controller.ts    metas de ahorro y sus aportes materializados (spec-039)
 │   ├── savings-balance.util.ts / budget-calendar.util.ts   funciones puras y helper de presupuestos compartido con deudas
 │   └── finances.module.ts
+│
+├── vehicles/                      spec-041: vehículos, precios, catálogo, calculadora,
+│   │                              trayectos, tanqueos, mantenimientos y resumen
 │
 ├── mcp/
 │   ├── mcp.service.ts             Define tools MCP (proyecta sobre services)
@@ -286,7 +314,8 @@ src/
     ├── 1787100000003-AddPaymentDateToExpenses.ts           spec-038: columna `expenses.paymentDate` (date, nullable), sin backfill
     ├── 1787100000004-AddSavingsAndGoals.ts                 spec-039: `expenses.savingsMovement`/`savingsGoalId`, tablas `savings_goals` y `savings_fund`, backfill `ahorro` → `aporte`
     ├── 1787100000005-LinkExpensesAndIncomesToBudgets.ts  spec-040 (datos): todo gasto queda en un presupuesto y todo mes con ingresos tiene el suyo
-    └── 1787100000006-DropCdts.ts                           spec-040: elimina la tabla `cdts`
+    ├── 1787100000006-DropCdts.ts                           spec-040: elimina la tabla `cdts`
+    └── 1787100000007-AddVehicles.ts                        spec-041: tablas de vehículos, enum `fuel_type_enum`, `expenses.vehicleId`
 ```
 
 ### Entidades
@@ -353,6 +382,7 @@ src/
 | `installmentNumber` | `int` | nullable — heredado de `BudgetItem`; también numera los aportes de una meta (spec-039) |
 | `savingsMovement` | `enum` | `aporte \| retiro`, nullable — solo `type = ahorro` (spec-039, `CHK_expenses_savings_movement`) |
 | `savingsGoal` | FK → `savings_goals` | nullable, `onDelete: SET NULL`, solo `type = ahorro` (`CHK_expenses_savings_goal_type`) |
+| `vehicle` | FK → `vehicles` | nullable, `onDelete: SET NULL` (spec-041) |
 | `createdAt` / `updatedAt` | `timestamp` (sin zona) | auto — ver nota al pie |
 
 Invariantes en DB (`CHK_expenses_has_amount`, `CHK_expenses_amount_date_together`):
@@ -478,6 +508,12 @@ heredados de `BudgetItem` en spec-035) — ver `Expense` arriba.
 `initialBalanceDate`; la migración siembra la fila. Los saldos (`balance`,
 `projectedBalance`, `progressPct`, `nextContribution`…) **no son columnas**:
 se derivan en cada lectura con `savings-balance.util.ts`.
+
+#### Vehículos (spec-041)
+
+`vehicles`, `fuel_prices` (uno por `fuelType`), `vehicle_maintenance_items`,
+`vehicle_trips`, `vehicle_refuels` y `vehicle_maintenance_records` — ver
+`src/vehicles/entities/` y el modelo de datos en `spec/spec-041`.
 
 ### Nota sobre los tipos de fecha
 

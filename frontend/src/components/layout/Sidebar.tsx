@@ -114,6 +114,14 @@ function SavingsIcon() {
   );
 }
 
+function VehicleIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11m-14 0h14a2 2 0 0 1 2 2v4H3v-4a2 2 0 0 1 2-2Zm1 6v2m12-2v2M7 14h.01M17 14h.01" />
+    </svg>
+  );
+}
+
 function ChartIcon() {
   return (
     <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -286,6 +294,9 @@ export default function Sidebar({ onCreateActivity }: Props) {
           </NavLink>
           <NavLink to="/finances/budgets" className={linkCls}>
             <ChartIcon /> Presupuestos
+          </NavLink>
+          <NavLink to="/vehicles" className={linkCls}>
+            <VehicleIcon /> Vehículos
           </NavLink>
         </div>
       </nav>

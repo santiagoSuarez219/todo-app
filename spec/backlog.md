@@ -411,3 +411,27 @@
 - **Los e2e de specs anteriores (035, 037, 038) no borran los presupuestos que
   ahora se auto-crean**: dejan residuo en la base de pruebas y `e2e-038` AC-3
   depende de que nadie deje presupuestos de años posteriores a los suyos.
+
+## spec-041 — Vehículos, trayectos y costos
+
+- Alertas de "próximo mantenimiento" (último odómetro + intervalo).
+- Tabla de historial de precios de combustible.
+- Vehículos eléctricos (kWh).
+- Importar trayectos desde GPS / Google Maps.
+- Bloqueo bidireccional entre `Expense` y su registro de vehículo (hoy editar
+  el gasto desde el presupuesto no actualiza el registro).
+- `vehicleId` en metas de ahorro.
+- Editar la fecha de un tanqueo o borrarlo no recalcula el precio vigente del
+  combustible: un tanqueo con fecha futura equivocada impide que los siguientes
+  lo actualicen hasta esa fecha. Se corrige a mano desde `/vehicles`.
+- `assertOdometer` corre fuera de la transacción: dos tanqueos simultáneos
+  pueden dejar odómetros incoherentes.
+- Al pasar un gasto generado a aporte de ahorro, el 400 habla del vehículo y no
+  del tipo.
+- e2e: `app.e2e` (`GET /`) y `auth.e2e` TC-014 fallan también en `development`;
+  `spec-039` es intermitente contra una base remota (tiempos de espera).
+- Calculadora: el texto "Solo para este cálculo" bajo el precio manual quedó
+  desactualizado (al guardar el trayecto se ofrece registrarlo).
+- La confirmación de precio muestra el tipo en minúscula ("extra").
+- Formulario de vehículo: los campos se desalinean cuando un rótulo ocupa dos líneas.
+- El filtro de año de la lista de presupuestos solo llega a 2029 (anterior a spec-041).

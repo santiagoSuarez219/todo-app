@@ -64,10 +64,18 @@ function MoonIcon() {
   );
 }
 
+function CarIcon() {
+  return (
+    <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 11 6.6 6.6A2 2 0 0 1 8.5 5.3h7a2 2 0 0 1 1.9 1.3L19 11M4 11h16a1 1 0 0 1 1 1v5H3v-5a1 1 0 0 1 1-1zm2 6v2m12-2v2M7 14h.01M17 14h.01" />
+    </svg>
+  );
+}
+
 // ─── Tab link style ───────────────────────────────────────────────────────────
 
 const tabCls = ({ isActive }: { isActive: boolean }) =>
-  `flex-1 flex flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors ${
+  `flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors ${
     isActive
       ? 'text-blue-700 dark:text-blue-400'
       : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -89,18 +97,27 @@ export default function Tabbar({ onCreateActivity }: Props) {
         {dark ? <SunIcon /> : <MoonIcon />}
       </button>
 
-      <NavLink to="/" end className={tabCls}>
-        <HomeIcon />
-        <span>Inicio</span>
-      </NavLink>
+      {/* Dos mitades iguales (3 y 2 entradas, según el largo de los rótulos)
+          para que el botón de acción quede centrado. */}
+      <div className="flex flex-1 min-w-0">
+        <NavLink to="/" end className={tabCls}>
+          <HomeIcon />
+          <span>Inicio</span>
+        </NavLink>
 
-      <NavLink to="/activities/today" className={tabCls}>
-        <TodayIcon />
-        <span>Hoy</span>
-      </NavLink>
+        <NavLink to="/activities/today" className={tabCls}>
+          <TodayIcon />
+          <span>Hoy</span>
+        </NavLink>
+
+        <NavLink to="/activities/backlog" className={tabCls}>
+          <BacklogIcon />
+          <span>Backlog</span>
+        </NavLink>
+      </div>
 
       {/* Botón central de acción */}
-      <div className="flex-1 flex items-center justify-center py-2">
+      <div className="w-14 shrink-0 flex items-center justify-center py-2">
         <button
           onClick={onCreateActivity}
           aria-label="Agregar tarea"
@@ -110,20 +127,22 @@ export default function Tabbar({ onCreateActivity }: Props) {
         </button>
       </div>
 
-      <NavLink to="/activities/backlog" className={tabCls}>
-        <BacklogIcon />
-        <span>Backlog</span>
-      </NavLink>
+      <div className="flex flex-1 min-w-0">
+        <NavLink
+          to="/projects"
+          className={({ isActive }) =>
+            tabCls({ isActive: isActive })
+          }
+        >
+          <FolderIcon />
+          <span>Proyectos</span>
+        </NavLink>
 
-      <NavLink
-        to="/projects"
-        className={({ isActive }) =>
-          tabCls({ isActive: isActive })
-        }
-      >
-        <FolderIcon />
-        <span>Proyectos</span>
-      </NavLink>
+        <NavLink to="/vehicles" className={tabCls}>
+          <CarIcon />
+          <span>Vehículos</span>
+        </NavLink>
+      </div>
     </nav>
   );
 }

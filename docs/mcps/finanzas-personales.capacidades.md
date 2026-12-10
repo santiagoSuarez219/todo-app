@@ -1,7 +1,7 @@
 # Capacidades del MCP `todo-api` — dominio financiero
 
 > **Qué es este archivo.** Un inventario de lo que el servidor MCP `todo-api`
-> puede hacer **hoy** en el área de finanzas: las 44 herramientas expuestas,
+> puede hacer **hoy** en el área de finanzas: las 64 herramientas expuestas,
 > sus parámetros exactos y sus límites. Es una referencia descriptiva, no un
 > system prompt — para las instrucciones de comportamiento del agente, ver
 > [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md).
@@ -22,6 +22,10 @@
 > Se eliminan las 6 tools de CDT; gastos e ingresos crean el presupuesto del mes
 > si falta. Escrito contra `mcp.service.ts`; pendiente verificar contra
 > `tools/list` (`TC-MCP-040`).
+>
+> **Actualizado el 2026-12-10 (spec-041: vehículos, +20 tools, 44 → 64).**
+> Pendiente verificar contra `tools/list` del servidor en ejecución
+> (`TC-MCP-041`).
 
 ---
 
@@ -85,12 +89,12 @@ nombre `Presupuesto <Mes> <Año>`.
 
 | Herramienta | Parámetros | Qué hace |
 |---|---|---|
-| `list_expenses` | `page`, `limit`, `year`, `month`, `creditCardId`, `budgetId`, `planned`, `executed`, `search`, `type`, `savingsMovement`, `savingsGoalId` | Lista con filtros (los tres últimos, de spec-039, se combinan). Cada gasto trae `savingsMovement` y `savingsGoal` (`{id, name}` o `null`). `planned`/`executed` son booleanos que filtran por `amount IS NULL` / `IS NOT NULL`; en `false` **no filtran nada** (no son lo inverso entre sí) |
-| `get_expense` | `id*` | Un gasto, con su presupuesto, tarjeta y vínculo de deuda |
-| `create_expense` | `description*`, `type*`, `amount`, `date`, `plannedAmount`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Crea en cualquiera de los tres estados. `savingsMovement`/`savingsGoalId` solo con `type: 'ahorro'` (400 si no); sin movimiento, un `ahorro` es `aporte`; la meta debe estar `activa`. **No** usar para los aportes de una meta: los crea `create_savings_goal`. Requiere `date` o `budgetId` (error si faltan ambos). Sin `budgetId`, se vincula al presupuesto del mes de `date`, **creándolo si falta** |
-| `update_expense` | `id*`, `description`, `amount`, `date`, `plannedAmount`, `type`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId` | Mandar `amount`+`date` juntos es cómo se "registra la ejecución" de un planeado. `budgetId: null` es error (400); cambiar `date` no mueve de presupuesto a un gasto que ya tiene uno; `savingsGoalId: null` desvincula de la meta (el saldo pasa al fondo). Cambiar `type` fuera de `ahorro` limpia movimiento y meta. **Un aporte materializado por una meta está bloqueado:** cambiar `type`, `savingsMovement`, `savingsGoalId` o `budgetId` da 400 (montos y fechas sí se editan) |
-| `delete_expense` | `id*` | Elimina |
-| `duplicate_expense` | `expenseId*`, `month*`, `year*` | Clona **todo**, ejecución incluida, con la fecha desplazada al mes destino, cuyo presupuesto crea si falta. Copia `savingsMovement`, pero **no** `savingsGoalId` |
+| `list_expenses` | `page`, `limit`, `year`, `month`, `creditCardId`, `budgetId`, `planned`, `executed`, `search`, `type`, `savingsMovement`, `savingsGoalId`, `vehicleId` | Lista con filtros (se combinan). Cada gasto trae `savingsMovement`, `savingsGoal` y `vehicle` (`{id, name}` o `null`). `planned`/`executed` son booleanos que filtran por `amount IS NULL` / `IS NOT NULL`; en `false` **no filtran nada** (no son lo inverso entre sí) |
+| `get_expense` | `id*` | Un gasto, con su presupuesto, tarjeta, vehículo y vínculo de deuda |
+| `create_expense` | `description*`, `type*`, `amount`, `date`, `plannedAmount`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId`, `vehicleId` | Crea en cualquiera de los tres estados. `vehicleId`: 404 si no existe, 400 en un aporte de ahorro. `savingsMovement`/`savingsGoalId` solo con `type: 'ahorro'` (400 si no); sin movimiento, un `ahorro` es `aporte`; la meta debe estar `activa`. **No** usar para los aportes de una meta: los crea `create_savings_goal`. Requiere `date` o `budgetId` (error si faltan ambos). Sin `budgetId`, se vincula al presupuesto del mes de `date`, **creándolo si falta** |
+| `update_expense` | `id*`, `description`, `amount`, `date`, `plannedAmount`, `type`, `budgetId`, `creditCardId`, `paymentDate`, `savingsMovement`, `savingsGoalId`, `vehicleId` | `vehicleId: null` desvincula; 400 al cambiarlo o quitarlo en un gasto generado por tanqueo, mantenimiento o extras. Mandar `amount`+`date` juntos es cómo se "registra la ejecución" de un planeado. `budgetId: null` es error (400); cambiar `date` no mueve de presupuesto a un gasto que ya tiene uno; `savingsGoalId: null` desvincula de la meta (el saldo pasa al fondo). Cambiar `type` fuera de `ahorro` limpia movimiento y meta. **Un aporte materializado por una meta está bloqueado:** cambiar `type`, `savingsMovement`, `savingsGoalId` o `budgetId` da 400 (montos y fechas sí se editan) |
+| `delete_expense` | `id*` | Elimina. Si lo generó un tanqueo, mantenimiento o extras, el registro queda sin gasto vinculado y deja de contar como real |
+| `duplicate_expense` | `expenseId*`, `month*`, `year*` | Clona **todo**, ejecución incluida, con la fecha desplazada al mes destino, cuyo presupuesto crea si falta. Copia `savingsMovement` y `vehicleId`, pero **no** `savingsGoalId` |
 
 ### Ingresos — 5 herramientas
 
@@ -117,7 +121,7 @@ mes si falta.
 | `update_budget` | `id*`, `name`, `month`, `year` | |
 | `delete_budget` | `id*` | ⚠️ **Borra en cascada todos sus gastos, incluidos los ya ejecutados.** Devuelve `executedExpensesRemoved` y `executedTotalRemoved` para poder advertirlo. Incluye los aportes de meta del mes (ejecutados también), lo que baja el saldo de la meta |
 | `get_monthly_expense_summary` | `year*`, `month*` | El agregado del mes (abajo en detalle) |
-| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement`. Si el destino ya existe, copia **dentro** de él (conserva nombre y gastos; `name` se ignora; no copia ingresos ni deduplica gastos). El destino no puede ser el mes del origen |
+| `duplicate_budget` | `sourceBudgetId*`, `month*`, `year*`, `name` | Copia **solo el plan**: los gastos llegan con `plannedAmount` y `amount`/`date` en null aunque el origen estuviera ejecutado. Devuelve `plannedExpensesCopied` e `incomesCopied`. No copia los aportes de meta (se materializan solos); los demás gastos `ahorro` conservan `savingsMovement`. Si el destino ya existe, copia **dentro** de él (conserva nombre y gastos; `name` se ignora; no copia ingresos ni deduplica gastos). El destino no puede ser el mes del origen. Conserva `vehicleId` |
 
 `get_monthly_expense_summary` devuelve: `totalIncome`, `plannedTotal`,
 `executedTotal`, `variance` (planeado − ejecutado), `pendingPlannedTotal`
@@ -154,6 +158,34 @@ hasta que se paga. No hay que crearlas con `create_expense` — ya quedan puesta
 
 Los errores de reglas de negocio (400/404/409) llegan como resultado de tool
 con `isError: true`.
+
+### Vehículos — 20 herramientas
+
+Sin tools de borrado. `expenseType` es `basico` (default), `lujo` o `trabajo`;
+`expenseType` y `creditCardId` aplican al gasto generado. Fechas `YYYY-MM-DD`.
+
+| Herramienta | Parámetros | Qué hace |
+|---|---|---|
+| `list_vehicles` | `includeInactive` | Vehículos con `currentOdometer`, `wearCostPerKm`, `currentFuelPrice`, `realKmPerGallon` |
+| `get_vehicle` | `id*` | Un vehículo, mismos derivados |
+| `create_vehicle` | `name*`, `fuelType*`, `cityKmPerGallon*`, `highwayKmPerGallon*`, `plate`, `congestionSpeedKmh` (15), `freeFlowSpeedKmh` (60), `initialOdometer`, `debtId`, `notes` | Crea. La velocidad de flujo libre debe superar la de trancón |
+| `update_vehicle` | `id*`, los de creación, `isActive` | `isActive: false` archiva. `plate`, `initialOdometer`, `debtId`, `notes` aceptan `null` |
+| `list_fuel_prices` | — | Precios vigentes (solo tipos con precio) |
+| `update_fuel_price` | `fuelType*`, `pricePerGallon*`, `effectiveDate` (hoy) | Upsert manual; no altera trayectos guardados |
+| `list_maintenance_items` | `vehicleId*` | Catálogo, inactivos incluidos |
+| `create_maintenance_item` | `vehicleId*`, `name*`, `intervalKm*`, `price*`, `isActive`, `notes` | Suma al desgaste por km; no crea gasto |
+| `update_maintenance_item` | `vehicleId*`, `itemId*`, `name`, `intervalKm`, `price`, `isActive`, `notes` (`null`) | No altera trayectos guardados |
+| `estimate_trip_cost` | `vehicleId*`, `distanceKm*`, `durationMinutes`, `fuelPricePerGallon` | **No persiste.** Devuelve costos y `warnings` (`NO_DURATION`, `EMPTY_MAINTENANCE_CATALOG`, `NO_FUEL_PRICE`) |
+| `list_vehicle_trips` | `vehicleId*`, `year`, `month`, `page`, `limit` | Trayectos con snapshot y estimado |
+| `create_vehicle_trip` | `vehicleId*`, `date*`, `description*`, `distanceKm*`, `durationMinutes`, `origin`, `destination`, `tollsAmount`, `parkingAmount`, `expenseType`, `creditCardId` | Guarda el estimado. Solo crea **un** gasto (ejecutado) si peajes + parqueadero > 0. 400 sin precio de combustible o vehículo inactivo |
+| `update_vehicle_trip` | `vehicleId*`, `tripId*`, los de creación, `recalculateWithCurrentPrices` | Recalcula con el snapshot salvo ese flag. Extras a 0/`null` **borra** su gasto. `durationMinutes`, `origin`, `destination`, `tollsAmount`, `parkingAmount` aceptan `null` |
+| `list_vehicle_refuels` | `vehicleId*`, `year`, `month`, `page`, `limit` | Tanqueos con `realKmPerGallon` (calculado sobre todo el historial) |
+| `create_vehicle_refuel` | `vehicleId*`, `date*`, `odometer*`, `gallons*`, `totalAmount*`, `pricePerGallon`, `isFullTank` (true), `station`, `expenseType`, `creditCardId` | **Crea el gasto ejecutado** y actualiza el precio si la fecha no es anterior a la vigente. 400 por odómetro incoherente o vehículo inactivo |
+| `update_vehicle_refuel` | `vehicleId*`, `refuelId*`, los de creación | Propaga al gasto sin moverlo de presupuesto. `station` acepta `null` |
+| `list_maintenance_records` | `vehicleId*`, `year`, `month`, `page`, `limit` | Mantenimientos realizados |
+| `create_maintenance_record` | `vehicleId*`, `date*`, `description*`, `amount*`, `itemId`, `odometer`, `notes`, `updateCatalogPrice` (false), `expenseType`, `creditCardId` | **Crea el gasto ejecutado.** `updateCatalogPrice` exige `itemId` |
+| `update_maintenance_record` | `vehicleId*`, `recordId*`, los de creación salvo `updateCatalogPrice` | Propaga al gasto. `itemId`, `odometer`, `notes` aceptan `null` |
+| `get_vehicle_monthly_summary` | `year*`, `month*`, `vehicleId` | Estimado vs real sin doble conteo; sin `vehicleId`, array de los vehículos activos |
 
 ### Tarjetas de crédito — 5 herramientas
 
@@ -204,6 +236,10 @@ Límites reales, verificados — no omisiones de este documento:
 - **Tocar el mes de un ingreso por presupuesto.** Los ingresos se anclan solo
   por `date`.
 - **Dejar un gasto sin presupuesto.** No es posible desde spec-040.
+- **Borrar vehículos, ítems de catálogo, trayectos, tanqueos, mantenimientos o
+  precios de combustible.** El borrado de los cinco primeros es solo UI/REST;
+  los precios no se borran.
+- **Alertar el próximo mantenimiento.** No existe.
 
 ---
 
@@ -219,6 +255,8 @@ agente que generalice desde una tool a otra del mismo dominio falla con
 | `duplicate_expense` | `expenseId` |
 | `duplicate_budget` | `sourceBudgetId` |
 | `pay_debt_full` | `debtId` |
+| `get_vehicle`, `update_vehicle` | `id` |
+| Catálogo, trayectos, tanqueos y mantenimientos | `vehicleId` + `itemId` \| `tripId` \| `refuelId` \| `recordId` |
 
 Registrado en `spec/backlog.md`.
 
@@ -247,6 +285,12 @@ Una secuencia de varias tools seguidas lo agota rápido y devuelve `429`. Cada a
 mano**, porque un gasto o ingreso anterior lo generó. Consultar `list_budgets`
 y reutilizar el existente; no llamar `create_budget` solo para registrar un
 movimiento.
+
+**7. Vehículos.** `estimate_trip_cost` equivale a un `POST` REST pero no
+persiste. `create_vehicle_trip` da 400 sin precio de combustible. Tanqueos y
+mantenimientos ya crean su gasto: no duplicarlo. Llevar peajes y parqueadero a
+0 borra el gasto de extras. Editar el gasto vinculado no actualiza el registro.
+Y por el rate limit, encadenar estimar, guardar y tanquear sale caro.
 
 ---
 

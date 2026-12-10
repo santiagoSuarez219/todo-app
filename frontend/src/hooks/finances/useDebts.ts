@@ -29,6 +29,8 @@ export function useDebt(id: string) {
 function invalidateDebtRelated(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['debts'] });
   qc.invalidateQueries({ queryKey: ['budgets'] });
+  // spec-041: las cuotas de la deuda vinculada salen en el resumen del vehículo.
+  qc.invalidateQueries({ queryKey: ['vehicles'] });
 }
 
 export function useCreateDebt() {

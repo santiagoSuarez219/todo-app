@@ -53,6 +53,7 @@ export function useDeleteBudget() {
       qc.invalidateQueries({ queryKey: ['budgets'] });
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }
@@ -74,6 +75,7 @@ export function useDuplicateBudget() {
       qc.invalidateQueries({ queryKey: ['expenses'] });
       qc.invalidateQueries({ queryKey: ['incomes'] });
       qc.invalidateQueries({ queryKey: ['savings'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
     },
   });
 }

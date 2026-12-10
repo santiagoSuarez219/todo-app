@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ExpenseType, SavingsMovement, type CreateExpenseDto, type Expense } from '../../types';
 import { useCreditCards } from '../../hooks/finances/useCreditCards';
 import { useSavingsGoals } from '../../hooks/finances/useSavingsGoals';
+import { VehicleSelect } from '../vehicles/VehicleSelect';
 import { isMaterializedContribution } from '../../lib/savings';
 import { MONTHS, defaultDateForPeriod, isOutsidePeriod, todayDateOnly, type BudgetPeriod } from '../../lib/budgetPeriod';
 
@@ -25,6 +26,8 @@ const schema = z
     // spec-039: solo aplican con type 'ahorro'; se limpian al cambiar de tipo.
     savingsMovement: z.nativeEnum(SavingsMovement),
     savingsGoalId: z.union([z.literal(''), z.string().uuid()]).optional(),
+    // spec-041: no aplica a aportes de ahorro.
+    vehicleId: z.union([z.literal(''), z.string().uuid()]).optional(),
   })
   .superRefine((values, ctx) => {
     if (values.executed) {
@@ -87,11 +90,14 @@ export default function ExpenseForm({ initial, budgetId, period, onSubmit, onCan
       creditCardId: initial?.creditCard?.id ?? '',
       savingsMovement: initial?.savingsMovement ?? SavingsMovement.APORTE,
       savingsGoalId: initial?.savingsGoal?.id ?? '',
+      vehicleId: initial?.vehicle?.id ?? '',
     },
   });
 
   const type = useWatch({ control, name: 'type' });
   const isSavings = type === ExpenseType.AHORRO;
+  const savingsMovement = useWatch({ control, name: 'savingsMovement' });
+  const isContribution = isSavings && savingsMovement === SavingsMovement.APORTE;
   const date = useWatch({ control, name: 'date' });
   const typeField = register('type');
 
@@ -109,6 +115,9 @@ export default function ExpenseForm({ initial, budgetId, period, onSubmit, onCan
             savingsMovement: values.savingsMovement,
             ...(values.savingsGoalId ? { savingsGoalId: values.savingsGoalId } : {}),
           }
+        : {}),
+      ...(values.vehicleId && !(values.type === ExpenseType.AHORRO && values.savingsMovement === SavingsMovement.APORTE)
+        ? { vehicleId: values.vehicleId }
         : {}),
     };
     await onSubmit(dto);
@@ -230,6 +239,13 @@ export default function ExpenseForm({ initial, budgetId, period, onSubmit, onCan
         </select>
         {errors.creditCardId && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{errors.creditCardId.message}</p>}
       </div>
+
+      {!isContribution && (
+        <div>
+          <label htmlFor="expense-vehicle" className={labelCls}>Vehículo (opcional)</label>
+          <VehicleSelect id="expense-vehicle" current={initial?.vehicle} {...register('vehicleId')} className={inputCls} />
+        </div>
+      )}
 
       <div className="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
         <button

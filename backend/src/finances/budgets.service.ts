@@ -5,10 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { Income } from './entities/income.entity';
 import { Expense } from './entities/expense.entity';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
+import { VehicleTrip } from '../vehicles/entities/vehicle-trip.entity';
+import { VehicleRefuel } from '../vehicles/entities/vehicle-refuel.entity';
+import { VehicleMaintenanceRecord } from '../vehicles/entities/vehicle-maintenance-record.entity';
 import { CreateBudgetDto } from './dto/create-budget.dto';
 import { UpdateBudgetDto } from './dto/update-budget.dto';
 import { DuplicateBudgetDto } from './dto/duplicate-budget.dto';
@@ -168,6 +172,7 @@ export class BudgetsService {
       .leftJoinAndSelect('expenses.creditCard', 'expensesCreditCard')
       .leftJoin('expenses.savingsGoal', 'expensesGoal')
       .addSelect(['expensesGoal.id', 'expensesGoal.name'])
+      .leftJoinAndSelect('expenses.vehicle', 'expensesVehicle')
       .where('budget.id = :id', { id })
       .getOne();
 
@@ -189,8 +194,15 @@ export class BudgetsService {
       100;
 
     const expenses = sortBudgetExpenses(
-      (budget.expenses ?? []).map((e) => withExecutionStatus(e)),
+      (budget.expenses ?? []).map((e) => {
+        // spec-041: del vehículo solo viaja `{ id, name }`.
+        if (e.vehicle) {
+          e.vehicle = { id: e.vehicle.id, name: e.vehicle.name } as Vehicle;
+        }
+        return withExecutionStatus(e);
+      }),
     );
+    await this.markGeneratedByVehicle(expenses);
     const plannedTotal = this.sumPlanned(expenses);
     const executedTotal = this.sumExecuted(expenses);
     const byType = this.computeTypeBreakdown(expenses, totalIncome);
@@ -212,6 +224,27 @@ export class BudgetsService {
       byType,
       savingsWithdrawals: this.computeSavingsWithdrawals(expenses),
     };
+  }
+
+  // spec-041: la UI bloquea el vehículo de los gastos que generó un tanqueo,
+  // un mantenimiento o los peajes de un trayecto.
+  private async markGeneratedByVehicle(expenses: Expense[]): Promise<void> {
+    const ids = expenses.filter((e) => e.vehicle).map((e) => e.id);
+    if (ids.length === 0) return;
+    const { manager } = this.dataSource;
+    const [refuels, records, trips] = await Promise.all([
+      manager.findBy(VehicleRefuel, { expenseId: In(ids) }),
+      manager.findBy(VehicleMaintenanceRecord, { expenseId: In(ids) }),
+      manager.findBy(VehicleTrip, { extrasExpenseId: In(ids) }),
+    ]);
+    const generated = new Set([
+      ...refuels.map((r) => r.expenseId),
+      ...records.map((r) => r.expenseId),
+      ...trips.map((t) => t.extrasExpenseId),
+    ]);
+    for (const expense of expenses) {
+      if (generated.has(expense.id)) expense.generatedByVehicle = true;
+    }
   }
 
   // spec-038: vecinos por (year, month), saltando meses sin presupuesto.
@@ -511,6 +544,7 @@ export class BudgetsService {
             creditCard: expense.creditCard
               ? { id: expense.creditCard.id }
               : null,
+            vehicle: expense.vehicle ? { id: expense.vehicle.id } : null,
             amount: null,
             date: null,
             budget: savedBudget,

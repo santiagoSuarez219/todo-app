@@ -12,6 +12,8 @@ import DuplicateExpenseForm from '../../../components/finances/DuplicateExpenseF
 import { SavingsMovementBadge } from '../../../components/finances/SavingsMovementBadge';
 import Modal from '../../../components/Modal';
 import ConfirmDialog from '../../../components/ConfirmDialog';
+import { VehicleChip } from '../../../components/vehicles/VehicleChip';
+import { VehicleSelect } from '../../../components/vehicles/VehicleSelect';
 import { SearchBar } from '../../../components/SearchBar';
 import { isMaterializedContribution } from '../../../lib/savings';
 import { MONTHS, todayDateOnly } from '../../../lib/budgetPeriod';
@@ -35,9 +37,10 @@ interface EditState {
   type: ExpenseType;
   creditCardId: string;
   savingsMovement: SavingsMovement;
+  vehicleId: string;
 }
 
-const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', paymentDate: '', type: ExpenseType.BASICO, creditCardId: '', savingsMovement: 'aporte' };
+const EMPTY_EDIT_STATE: EditState = { description: '', plannedAmount: '', amount: '', date: '', paymentDate: '', type: ExpenseType.BASICO, creditCardId: '', savingsMovement: 'aporte', vehicleId: '' };
 
 /** Por qué no se puede guardar la fila en edición; `null` si se puede. */
 function editBlockReason({ description, plannedAmount, amount, date }: EditState): string | null {
@@ -106,6 +109,7 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
       type: expense.type,
       creditCardId: expense.creditCard?.id ?? '',
       savingsMovement: expense.savingsMovement ?? 'aporte',
+      vehicleId: expense.vehicle?.id ?? '',
     });
   }
 
@@ -123,6 +127,7 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
       type: expense.type,
       creditCardId: expense.creditCard?.id ?? '',
       savingsMovement: expense.savingsMovement ?? 'aporte',
+      vehicleId: expense.vehicle?.id ?? '',
     });
   }
 
@@ -157,6 +162,12 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
     if ((editState.creditCardId || null) !== (expense.creditCard?.id ?? null)) {
       dto.creditCardId = editState.creditCardId || null;
     }
+
+    // spec-041: un aporte de ahorro no lleva vehículo. El backend rechaza el
+    // cambio en gastos generados por tanqueos, mantenimientos o peajes.
+    const isContribution = editState.type === 'ahorro' && editState.savingsMovement === 'aporte';
+    const newVehicleId = isContribution ? null : editState.vehicleId || null;
+    if (newVehicleId !== (expense.vehicle?.id ?? null)) dto.vehicleId = newVehicleId;
 
     try {
       setEditError(null);
@@ -311,6 +322,20 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                               <option key={card.id} value={card.id}>{card.name}</option>
                             ))}
                           </select>
+                          {!(editState.type === ExpenseType.AHORRO && editState.savingsMovement === 'aporte') && (
+                            <VehicleSelect
+                              current={expense.vehicle}
+                              value={editState.vehicleId}
+                              onChange={(e) => setEditState((s) => ({ ...s, vehicleId: e.target.value }))}
+                              className={`${selectCls} w-full mt-1`}
+                              disabled={isSaving || expense.generatedByVehicle}
+                            />
+                          )}
+                          {expense.generatedByVehicle && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                              Lo creó un registro del vehículo: no se puede cambiar de vehículo.
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-2">
                           {(() => {
@@ -461,6 +486,7 @@ export function BudgetExpensesTable({ budget, editingExpenseId, onEditingChange 
                               {expense.creditCard.name}
                             </span>
                           )}
+                          {expense.vehicle && <VehicleChip name={expense.vehicle.name} />}
                         </div>
                       </td>
                       <td className="px-4 py-3">
