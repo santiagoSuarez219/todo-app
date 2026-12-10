@@ -401,3 +401,13 @@
 
 - **La migración 005 usa el `createdAt` en UTC** para los gastos sin fecha: uno
   creado a fin de mes por la noche (hora de Colombia) cae en el mes siguiente.
+- **El filtro "Solo planeados" del detalle significa "sin ejecutar"**: un gasto
+  con plan y ejecución solo aparece en "Solo ejecutados" (ronda test-040,
+  TC-040-006). Se conservó el criterio del filtro `planned` de la API.
+- **La barra de scroll horizontal de la tabla de gastos se ve blanca en modo
+  oscuro** (TC-040-016).
+- **Sin probar:** la redirección de `/finances/expenses` cuando el mes en curso
+  no tiene presupuesto (TC-040-002).
+- **Los e2e de specs anteriores (035, 037, 038) no borran los presupuestos que
+  ahora se auto-crean**: dejan residuo en la base de pruebas y `e2e-038` AC-3
+  depende de que nadie deje presupuestos de años posteriores a los suyos.

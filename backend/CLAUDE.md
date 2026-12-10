@@ -694,7 +694,8 @@ Si se envía `parentId` en una actividad de tipo `reminder`, `sanitizeByType` lo
   `create`/`update`/`duplicate` de gastos, `payOff`, la compra de una meta y a
   `create`/`update` de ingresos (que no ganan `budgetId`). Un gasto sin `date`
   ni `budgetId`, o un `PATCH budgetId: null`, responden 400.
-- `POST /budgets` sobre un mes ocupado responde 409. `GET /budgets/:id`
+- `POST /budgets`, o un `PATCH` que mueva un presupuesto, hacia un mes ocupado
+  responden 409. `GET /budgets/:id`
   devuelve además `incomes[]` del mes.
 - `getMonthlySummary(year, month)` ya **no** suma planeado + ejecutado en un
   solo total (esa suma causaba doble conteo cuando el mismo gasto tenía
@@ -710,7 +711,8 @@ Si se envía `parentId` en una actividad de tipo `reminder`, `sanitizeByType` lo
 - `duplicate()` copia dentro del presupuesto destino si ya existe (conserva su
   nombre y sus gastos, spec-040) y copia **solo el plan**: los gastos del mes destino nacen con
   `plannedAmount` pero `amount`/`date` en `null`, aunque el origen los
-  tuviera. Los ingresos sí se recrean con fecha desplazada, sin cambios.
+  tuviera. Los ingresos se recrean con fecha desplazada **solo si el presupuesto
+  destino es nuevo** (spec-040). Duplicar sobre el propio mes responde 400.
   `duplicate_expense` (gasto individual, no mes completo) sigue copiando todo
   tal cual — asimetría deliberada.
 - Ya no existen `POST /:id/items`, `PATCH /:budgetId/items/:itemId` ni
@@ -775,7 +777,7 @@ tools MCP para agentes de IA. Cada request crea un `McpServer` nuevo
 | `list_credit_cards` / `get_credit_card` / `create_credit_card` / `update_credit_card` / `delete_credit_card` | CRUD de tarjetas de crédito |
 | `list_budgets` / `get_budget` / `create_budget` / `update_budget` / `delete_budget` | CRUD de presupuestos. `create_budget` ya no acepta `items` anidados (nace vacío, spec-035); `get_budget` devuelve `expenses`/`byType` en vez de `items`/`typeSummary`, con `expenses` ordenados y `previousBudget`/`nextBudget` (spec-038); `delete_budget` borra en cascada todos los gastos, incluidos ejecutados y los aportes de meta del mes; `get_budget` devuelve además `savingsWithdrawals` y excluye los retiros de totales/`byType` (spec-039) |
 | `get_monthly_expense_summary` | Contrato rediseñado en spec-035: `plannedTotal`/`executedTotal`/`variance`/`pendingPlannedTotal`/`unplannedTotal`/`byType`/`cardTotals` — ya no `budgetTotal`/`expensesTotal`/`combinedTotal`; spec-039: añade `savingsWithdrawals` y excluye los retiros de totales/`byType` |
-| `duplicate_budget` | Duplica un presupuesto: copia **solo el plan** de sus gastos (spec-035) + todos los ingresos, con desplazamiento y clamp de fechas, a otro mes/año; si el destino ya existe copia dentro de él (spec-040); no copia aportes de meta y conserva `savingsMovement` (spec-039) |
+| `duplicate_budget` | Duplica un presupuesto: copia **solo el plan** de sus gastos (spec-035) + los ingresos (solo si el destino es nuevo), con desplazamiento y clamp de fechas, a otro mes/año; si el destino ya existe copia dentro de él (spec-040); no copia aportes de meta y conserva `savingsMovement` (spec-039) |
 | `list_debts` / `create_debt` / `pay_debt_full` | Deudas — `create_debt` materializa automáticamente las cuotas en presupuestos; `pay_debt_full` reemplaza al antiguo pago de cuota individual (eliminado en spec-026). **Sin** `update_debt` ni `delete_debt` (solo disponibles vía REST) |
 | `get_savings_summary` / `update_savings_fund` | Ahorros (spec-039): resumen de saldos (fondo general, apartado en metas, total y proyecciones) y ajuste del saldo inicial del fondo |
 | `list_savings_goals` / `get_savings_goal` / `create_savings_goal` / `update_savings_goal` / `purchase_savings_goal` / `cancel_savings_goal` | Metas de ahorro (spec-039): `create_savings_goal` materializa los aportes mensuales; `purchase_savings_goal` crea el retiro, completa la meta y marca el deseo `comprado`; `cancel_savings_goal` devuelve el saldo al fondo. **No existe `delete_savings_goal`** (solo REST/UI, mínimo privilegio como `delete_debt`). Los errores de servicio llegan con `isError: true` |
