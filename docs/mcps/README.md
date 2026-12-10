@@ -8,7 +8,7 @@ herramientas expuestas.
 
 | MCP | Propósito | Estado | System prompt |
 |-----|-----------|--------|----------------|
-| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, CDTs, presupuestos, deudas, ahorros y metas de ahorro) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
+| `todo-api` | Expone proyectos, actividades (incl. recurrencia) y el dominio financiero completo (gastos, ingresos, compras, cuentas, tarjetas, presupuestos, deudas, ahorros y metas de ahorro) a agentes de IA vía JSON-RPC en `/mcp` | Activo | [`asistente-personal.system-prompt.md`](./asistente-personal.system-prompt.md) (productividad) · [`finanzas-personales.system-prompt.md`](./finanzas-personales.system-prompt.md) (finanzas) |
 
 > Ambos system prompts consumen el **mismo** servidor MCP (`todo-api`, definido
 > en `backend/src/mcp/mcp.service.ts`) pero cada uno cubre un subconjunto de
@@ -36,6 +36,15 @@ herramientas expuestas.
 > cambian de semántica/descripción. Además, los errores de servicio (400/404/409)
 > ahora llegan como resultado de tool con `isError: true`.
 
+> **spec-040:** presupuesto unificado y eliminación de CDTs. Se retiran 6 tools
+> (`list_cdts`, `get_cdt`, `get_active_cdts`, `create_cdt`, `update_cdt`,
+> `delete_cdt`); sin tools nuevas. `create_expense`, `duplicate_expense`,
+> `create_income`, `update_income`, `pay_debt_full` y `purchase_savings_goal`
+> crean el presupuesto del mes si falta; `create_expense` exige `date` o
+> `budgetId` y `update_expense` rechaza `budgetId: null`; `create_budget` da 409
+> si el mes ya tiene presupuesto; `duplicate_budget` copia dentro del destino
+> existente; `get_budget` devuelve además `incomes`.
+
 ## Referencias de capacidades
 
 Además de los system prompts (que instruyen al agente), esta carpeta tiene
@@ -45,9 +54,9 @@ parámetros y con qué límites. Útiles para revisar el contrato sin leer
 
 | Documento | Cubre |
 |---|---|
-| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 50 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, ahorros y metas, tarjetas, cuentas, CDTs, lista de deseos), con parámetros exactos, límites conocidos y trampas |
+| [`finanzas-personales.capacidades.md`](./finanzas-personales.capacidades.md) | Las 44 herramientas del dominio financiero (gastos, ingresos, presupuestos, deudas, ahorros y metas, tarjetas, cuentas, lista de deseos), con parámetros exactos, límites conocidos y trampas |
 
-De las 77 herramientas del servidor, 50 son financieras y 27 de
+De las 71 herramientas del servidor, 44 son financieras y 27 de
 proyectos/actividades.
 
 ## Autenticación (spec-021)

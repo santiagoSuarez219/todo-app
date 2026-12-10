@@ -15,7 +15,6 @@ import { IncomesService } from '../finances/incomes.service';
 import { PurchasesService } from '../finances/purchases.service';
 import { AccountsService } from '../finances/accounts.service';
 import { CreditCardsService } from '../finances/credit-cards.service';
-import { CdtsService } from '../finances/cdts.service';
 import { BudgetsService } from '../finances/budgets.service';
 import { DebtsService } from '../finances/debts.service';
 import { SavingsService } from '../finances/savings.service';
@@ -137,7 +136,6 @@ export class McpService {
     private readonly purchasesService: PurchasesService,
     private readonly accountsService: AccountsService,
     private readonly creditCardsService: CreditCardsService,
-    private readonly cdtsService: CdtsService,
     private readonly budgetsService: BudgetsService,
     private readonly debtsService: DebtsService,
     private readonly savingsService: SavingsService,
@@ -157,7 +155,6 @@ export class McpService {
     this.registerPurchaseTools(server);
     this.registerAccountTools(server);
     this.registerCreditCardTools(server);
-    this.registerCdtTools(server);
     this.registerBudgetTools(server);
     this.registerDebtTools(server);
     this.registerSavingsTools(server);
@@ -1092,7 +1089,7 @@ export class McpService {
       'create_expense',
       {
         description:
-          'Create a new expense record. An expense has three possible states, derived from which fields are present (never persisted as a status column): planned (only plannedAmount), executed (only amount + date), or settled (both). Use plannedAmount + budgetId to add a planned expense to a budget; use amount + date to record something already spent. Every expense of type "ahorro" is a savings movement: "aporte" (default; adds to savings and counts as a monthly expense) or "retiro" (money taken out of savings; it does NOT add to the month totals). savingsGoalId links the movement to an ACTIVE savings goal (404 if it does not exist, 400 if it is not active or if type is not "ahorro"). Do NOT use this tool to create the contributions of a goal: create_savings_goal materializes them.',
+          'Create a new expense record. An expense has three possible states, derived from which fields are present (never persisted as a status column): planned (only plannedAmount), executed (only amount + date), or settled (both). Use plannedAmount + budgetId to add a planned expense to a budget; use amount + date to record something already spent. Every expense belongs to a budget: send `date` or `budgetId` (error otherwise). With `date` and no budgetId it is linked to the budget of that month, which is CREATED empty ("Presupuesto <Mes> <Año>") if it does not exist. Every expense of type "ahorro" is a savings movement: "aporte" (default; adds to savings and counts as a monthly expense) or "retiro" (money taken out of savings; it does NOT add to the month totals). savingsGoalId links the movement to an ACTIVE savings goal (404 if it does not exist, 400 if it is not active or if type is not "ahorro"). Do NOT use this tool to create the contributions of a goal: create_savings_goal materializes them.',
         inputSchema: z
           .object({
             description: z
@@ -1128,7 +1125,7 @@ export class McpService {
               .uuid()
               .optional()
               .describe(
-                'Presupuesto al que pertenece. Si se omite y `date` cae en un mes con presupuesto existente, se asigna automáticamente; nunca se crea un presupuesto nuevo desde aquí.',
+                'Presupuesto al que pertenece. Obligatorio si no se envía `date`. Si se omite y hay `date`, se asigna el presupuesto de ese mes (se crea si no existe).',
               ),
             creditCardId: z
               .string()
@@ -1169,6 +1166,10 @@ export class McpService {
           .refine((data) => (data.amount == null) === (data.date == null), {
             message:
               'amount y date deben enviarse juntos: un gasto ejecutado siempre tiene fecha, y viceversa.',
+          })
+          .refine((data) => data.date != null || data.budgetId != null, {
+            message:
+              'Un gasto debe pertenecer a un presupuesto: envía date o budgetId.',
           }),
       },
       async (dto) => {
@@ -1184,7 +1185,7 @@ export class McpService {
       'update_expense',
       {
         description:
-          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). Send `budgetId: null` explicitly to detach the expense from its budget. Savings (spec-039): `savingsGoalId: null` unlinks the expense from its goal; changing `type` away from "ahorro" clears savingsMovement and savingsGoal. A contribution materialized by a savings goal is locked: changing its type, savingsMovement, savingsGoalId or budgetId returns 400 (amounts, dates and plannedAmount can still be edited).',
+          'Update an existing expense. Send `amount` + `date` together to register the execution of a planned expense (moving it from planned to settled). An expense can never be left without a budget: `budgetId: null` returns an error. An explicit budgetId moves it; changing `date` on an expense that already has a budget does NOT move it. Only an expense with no budget is auto-linked to the month of `date` (creating that budget if missing). Savings (spec-039): `savingsGoalId: null` unlinks the expense from its goal; changing `type` away from "ahorro" clears savingsMovement and savingsGoal. A contribution materialized by a savings goal is locked: changing its type, savingsMovement, savingsGoalId or budgetId returns 400 (amounts, dates and plannedAmount can still be edited).',
         inputSchema: z
           .object({
             id: z.string().uuid().describe('Expense UUID'),
@@ -1208,7 +1209,7 @@ export class McpService {
               .nullable()
               .optional()
               .describe(
-                'Un budgetId explícito manda sobre la fecha una vez asignado. Enviar null para desvincular.',
+                'Mueve el gasto a otro presupuesto; manda sobre la fecha. null se rechaza (400).',
               ),
             creditCardId: z.string().uuid().optional(),
             paymentDate: z
@@ -1268,7 +1269,7 @@ export class McpService {
 
     server.tool(
       'duplicate_expense',
-      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date and paymentDate (if present) shifted to the destination month (day clamped to last day if necessary). Copies savingsMovement but NOT savingsGoalId nor installmentNumber (spec-039). Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
+      'Duplicate a single expense to another month, copying it as-is: plannedAmount, amount and date (if the source had them) are all carried over, with date and paymentDate (if present) shifted to the destination month (day clamped to last day if necessary). The copy is linked to the budget of the destination month, which is created if missing. Copies savingsMovement but NOT savingsGoalId nor installmentNumber (spec-039). Asymmetric on purpose with duplicate_budget, which copies only the plan: this tool clones a fact, duplicate_budget plans a new month.',
       {
         expenseId: z.string().uuid().describe('Source expense UUID'),
         month: z
@@ -1324,7 +1325,7 @@ export class McpService {
 
     server.tool(
       'create_income',
-      'Create a new income record',
+      'Create a new income record. If there is no budget for the month of `date`, an empty one is created so the income is visible there; the income itself has no budgetId (it is matched to the month by date).',
       {
         description: z.string().min(1).max(255).describe('Income description'),
         amount: z.number().positive().describe('Amount in COP'),
@@ -1346,7 +1347,7 @@ export class McpService {
 
     server.tool(
       'update_income',
-      'Update an existing income record',
+      'Update an existing income record. Changing `date` to a month without a budget creates that budget empty; the income has no budgetId.',
       {
         id: z.string().uuid().describe('Income UUID'),
         description: z.string().min(1).max(255).optional(),
@@ -1677,117 +1678,12 @@ export class McpService {
     );
   }
 
-  // ─── CDTs ─────────────────────────────────────────────────────────────────
-
-  private registerCdtTools(server: McpServer): void {
-    server.tool(
-      'list_cdts',
-      'List all CDTs (certificates of deposit) with optional pagination',
-      paginationSchema,
-      async (pagination) => {
-        try {
-          return ok(
-            await this.cdtsService.findAll(pagination as PaginationDto),
-          );
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'get_cdt',
-      'Get a single CDT by its UUID',
-      { id: z.string().uuid().describe('CDT UUID') },
-      async ({ id }) => {
-        try {
-          return ok(await this.cdtsService.findOne(id));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'get_active_cdts',
-      'List all CDTs that have not yet matured (endDate >= today)',
-      {},
-      async () => {
-        try {
-          return ok(await this.cdtsService.findActive());
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'create_cdt',
-      'Register a new CDT (certificate of deposit)',
-      {
-        bank: z.string().min(1).max(255).describe('Issuing bank'),
-        investedAmount: z
-          .number()
-          .positive()
-          .describe('Invested amount in COP'),
-        interestRate: z
-          .number()
-          .min(0)
-          .max(1)
-          .describe('Annual interest rate as decimal (e.g. 0.1250 = 12.50%)'),
-        startDate: z.string().describe('Start date (YYYY-MM-DD)'),
-        endDate: z.string().describe('Maturity date (YYYY-MM-DD)'),
-      },
-      async (dto) => {
-        try {
-          return ok(await this.cdtsService.create(dto as any));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'update_cdt',
-      'Update an existing CDT',
-      {
-        id: z.string().uuid().describe('CDT UUID'),
-        bank: z.string().min(1).max(255).optional(),
-        investedAmount: z.number().positive().optional(),
-        interestRate: z.number().min(0).max(1).optional(),
-        startDate: z.string().optional(),
-        endDate: z.string().optional(),
-      },
-      async ({ id, ...dto }) => {
-        try {
-          return ok(await this.cdtsService.update(id, dto as any));
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-
-    server.tool(
-      'delete_cdt',
-      'Delete a CDT by its UUID',
-      { id: z.string().uuid().describe('CDT UUID') },
-      async ({ id }) => {
-        try {
-          await this.cdtsService.remove(id);
-          return ok({ message: `CDT ${id} deleted successfully` });
-        } catch (e) {
-          return err(e);
-        }
-      },
-    );
-  }
-
   // ─── Budgets ──────────────────────────────────────────────────────────────
 
   private registerBudgetTools(server: McpServer): void {
     server.tool(
       'list_budgets',
-      'List budgets, optionally filtered by year and/or month',
+      'List budgets, optionally filtered by year and/or month. Some may have been auto-created (empty, named "Presupuesto <Mes> <Año>") when an expense or income was recorded in a month without one.',
       {
         year: z
           .number()
@@ -1821,7 +1717,7 @@ export class McpService {
 
     server.tool(
       'get_budget',
-      'Get a single budget by UUID, including its expenses (each with planned/executed amount and optional paymentDate = planned payment date, distinct from date = real execution), ordered as: first those with no effective date (planned expenses without paymentDate) by createdAt, then by paymentDate ?? date ascending, ties with planned before executed. Savings withdrawals (spec-039): plannedTotal, executedTotal, variance and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only), while `expenses` does contain the withdrawal rows; the response adds savingsWithdrawals {planned, executed, pending, count}. Also returns previousBudget/nextBudget ({id,name,month,year} or null) for chronological navigation, totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
+      'Get a single budget by UUID, including its expenses (each with planned/executed amount and optional paymentDate = planned payment date, distinct from date = real execution), ordered as: first those with no effective date (planned expenses without paymentDate) by createdAt, then by paymentDate ?? date ascending, ties with planned before executed. Also returns `incomes`: the income records dated in that month (totalIncome is their sum). Savings withdrawals (spec-039): plannedTotal, executedTotal, variance and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only), while `expenses` does contain the withdrawal rows; the response adds savingsWithdrawals {planned, executed, pending, count}. Also returns previousBudget/nextBudget ({id,name,month,year} or null) for chronological navigation, totalIncome, plannedTotal, executedTotal, variance and byType (breakdown per ExpenseType with planned/executed/variance/plannedPct/executedPct)',
       { id: z.string().uuid().describe('Budget UUID') },
       async ({ id }) => {
         try {
@@ -1836,7 +1732,7 @@ export class McpService {
       'create_budget',
       {
         description:
-          "Create a new monthly budget. It always starts empty — there is no way to attach items on creation anymore. Add planned expenses afterwards with create_expense, passing plannedAmount and this budget's id as budgetId.",
+          "Create a new monthly budget. It always starts empty — there is no way to attach items on creation anymore. Add planned expenses afterwards with create_expense, passing plannedAmount and this budget's id as budgetId. Returns a 409 error if the month already has a budget, which may have been auto-created: check list_budgets first and reuse it. Do not call this just to record an expense or income — those create the budget on their own.",
         inputSchema: z
           .object({
             name: z.string().min(1).max(255).describe('Budget name'),
@@ -1887,7 +1783,7 @@ export class McpService {
 
     server.tool(
       'get_monthly_expense_summary',
-      'Get the consolidated monthly summary for year/month: totalIncome, plannedTotal (SUM plannedAmount), executedTotal (SUM amount), variance (planned − executed), pendingPlannedTotal (planned expenses not yet executed), unplannedTotal (executed expenses with no plan), byType breakdown and cardTotals per credit card. budgetId is null if no budget exists for that month. There is no combined/double-counted total: planned and executed are always reported separately. Savings withdrawals (spec-039): totals and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only); the response adds savingsWithdrawals {planned, executed, pending, count}; cardTotals DO include withdrawals paid with a credit card.',
+      'Get the consolidated monthly summary for year/month: totalIncome, plannedTotal (SUM plannedAmount), executedTotal (SUM amount), variance (planned − executed), pendingPlannedTotal (planned expenses not yet executed), unplannedTotal (executed expenses with no plan), byType breakdown and cardTotals per credit card. budgetId is null only for months with no recorded movements (expenses and incomes create the month budget automatically). There is no combined/double-counted total: planned and executed are always reported separately. Savings withdrawals (spec-039): totals and byType EXCLUDE expenses with savingsMovement = "retiro" (byType.ahorro = contributions only); the response adds savingsWithdrawals {planned, executed, pending, count}; cardTotals DO include withdrawals paid with a credit card.',
       {
         year: z.number().int().min(2000).max(2100).describe('Year (e.g. 2026)'),
         month: z.number().int().min(1).max(12).describe('Month (1–12)'),
@@ -1903,7 +1799,7 @@ export class McpService {
 
     server.tool(
       'duplicate_budget',
-      'Duplicate a budget to another month/year, copying only the plan: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted. Debt installment expenses and savings-goal contributions are never duplicated here — they materialize on their own from the debt/goal; other "ahorro" expenses keep their savingsMovement (spec-039). Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
+      'Duplicate a budget to another month/year, copying only the plan. If the destination month already has a budget, the copy goes INTO it (its name and existing expenses are kept and `name` is ignored); nothing is deduplicated, so repeating the call, or incomes already present there, results in duplicates. Plan rules: expenses are recreated with their plannedAmount, but amount and date are left null in the destination even if the source had them executed; paymentDate (planned payment date) is carried over, shifted to the destination month with the day clamped to the last day if necessary. Incomes are copied as-is with dates shifted. Debt installment expenses and savings-goal contributions are never duplicated here — they materialize on their own from the debt/goal; other "ahorro" expenses keep their savingsMovement (spec-039). Returns plannedExpensesCopied and incomesCopied (not itemsCopied/expensesCopied). Asymmetric on purpose with duplicate_expense, which clones a single expense including its execution.',
       {
         sourceBudgetId: z
           .string()
@@ -2009,7 +1905,7 @@ export class McpService {
 
     server.tool(
       'pay_debt_full',
-      'Paga una deuda por completo: elimina los ítems de cuota de los meses futuros (los ya vencidos, incluido el del mes en curso, se conservan), registra el saldo restante como un gasto de tipo pago_deuda en el mes en curso, y marca la deuda como pagada. Falla si la deuda ya estaba pagada o no tiene saldo pendiente.',
+      'Paga una deuda por completo: elimina los ítems de cuota de los meses futuros (los ya vencidos, incluido el del mes en curso, se conservan), registra el saldo restante como un gasto de tipo pago_deuda en el mes en curso (creando el presupuesto de ese mes si no existe), y marca la deuda como pagada. Falla si la deuda ya estaba pagada o no tiene saldo pendiente.',
       {
         debtId: z.string().uuid().describe('UUID de la deuda'),
       },
@@ -2187,7 +2083,7 @@ export class McpService {
       'purchase_savings_goal',
       {
         description:
-          'Registra la compra de una meta ACTIVA con el monto real: crea un retiro ejecutado vinculado a la meta, elimina los aportes sin ejecutar del mes en curso en adelante, marca la meta como completada y pasa el deseo vinculado a `comprado`, todo en una transacción. Devuelve { goal, expenseId, contributionsRemoved, fundAdjustment } (el sobrante suma al fondo general, el faltante resta). Confirma con el usuario antes de ejecutarla: es difícil de revertir. 400 si la meta no está activa.',
+          'Registra la compra de una meta ACTIVA con el monto real: crea un retiro ejecutado vinculado a la meta, elimina los aportes sin ejecutar del mes en curso en adelante, marca la meta como completada y pasa el deseo vinculado a `comprado`, todo en una transacción. El retiro va al presupuesto del mes de `date`, que se crea si no existe. Devuelve { goal, expenseId, contributionsRemoved, fundAdjustment } (el sobrante suma al fondo general, el faltante resta). Confirma con el usuario antes de ejecutarla: es difícil de revertir. 400 si la meta no está activa.',
         inputSchema: z
           .object({
             id: z.string().uuid().describe('Savings goal UUID'),
